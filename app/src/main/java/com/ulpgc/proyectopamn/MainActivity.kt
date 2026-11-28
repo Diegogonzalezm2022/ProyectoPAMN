@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
@@ -104,6 +105,8 @@ fun ProyectoPAMNApp(
     var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }
     // Si no es null, en la pestaña "Mis productos" se ve el editor en vez de la lista.
     var editorRequest by remember { mutableStateOf<EditorRequest?>(null) }
+    // Si no es null, en la pestaña "Home" se ve el detalle de ese producto.
+    var detailProduct by remember { mutableStateOf<Product?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -122,6 +125,7 @@ fun ProyectoPAMNApp(
                     onClick = {
                         currentDestination = it
                         editorRequest = null
+                        detailProduct = null
                     }
                 )
             }
@@ -137,7 +141,19 @@ fun ProyectoPAMNApp(
                     .padding(innerPadding)
             ) {
                 when (currentDestination) {
-                    AppDestinations.HOME -> HomeScreen(username = currentUser.username)
+                    AppDestinations.HOME -> {
+                        val product = detailProduct
+                        if (product == null) {
+                            HomeScreen(
+                                onProductClick = { detailProduct = it },
+                            )
+                        } else {
+                            ProductDetailScreen(
+                                product = product,
+                                onBack = { detailProduct = null },
+                            )
+                        }
+                    }
                     AppDestinations.FAVORITES -> FavoritesScreen()
                     AppDestinations.CHATS -> ChatsScreen()
                     AppDestinations.MY_PRODUCTS -> {
