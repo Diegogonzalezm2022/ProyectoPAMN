@@ -4,15 +4,23 @@ import android.content.Context
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthViewModel
+import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsViewModel
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebaseAuthAdapter
+import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreFavoriteAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreProductAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryAuthGateway
+import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryFavoriteRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryProductRepository
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
+import com.ulpgc.proyectopamn.application.usecase.CheckFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.CreateProductUseCase
+import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
+import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.SetFavoriteInputPort
+import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
 import com.ulpgc.proyectopamn.application.usecase.GetHomeProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetMyProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
@@ -94,6 +102,37 @@ object AppDependencyContainer {
     fun getHomeViewModelFactory(context: Context) = viewModelFactory {
         initializer {
             HomeViewModel(getHomeProductsInputPort(context))
+        }
+    }
+
+    private var favoriteOutputPortInstance: FavoriteOutputPort? = null
+
+    /** Puerto de salida de favoritos: Firestore (`users/{id}/favorites`) o memoria para probar. */
+    private fun getFavoriteOutputPort(useMock: Boolean): FavoriteOutputPort =
+        favoriteOutputPortInstance ?: if (useMock) {
+            InMemoryFavoriteRepository()
+        } else {
+            FirestoreFavoriteAdapter()
+        }.also {
+            favoriteOutputPortInstance = it
+        }
+
+    /** Caso de uso "¿es favorito?". */
+    fun getCheckFavoriteInputPort(context: Context, useMock: Boolean = false): CheckFavoriteInputPort =
+        CheckFavoriteUseCase(getAuthOutputPort(context, useMock), getFavoriteOutputPort(useMock))
+
+    /** Caso de uso "marcar / desmarcar favorito". */
+    fun getSetFavoriteInputPort(context: Context, useMock: Boolean = false): SetFavoriteInputPort =
+        SetFavoriteUseCase(getAuthOutputPort(context, useMock), getFavoriteOutputPort(useMock))
+
+    /** Fábrica para el detalle: el ViewModel nace sabiendo de qué producto es. */
+    fun getProductDetailViewModelFactory(context: Context, productId: String) = viewModelFactory {
+        initializer {
+            ProductDetailViewModel(
+                productId = productId,
+                checkFavorite = getCheckFavoriteInputPort(context),
+                setFavorite = getSetFavoriteInputPort(context),
+            )
         }
     }
 

@@ -52,7 +52,7 @@ import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 
 /** Home con su ViewModel. Recarga cada vez que se abre la pestaña. */
 @Composable
-fun HomeScreen(username: String) {
+fun HomeScreen(onProductClick: (Product) -> Unit) {
     val context = LocalContext.current
     val viewModel: HomeViewModel = viewModel(
         factory = AppDependencyContainer.getHomeViewModelFactory(context)
@@ -61,34 +61,25 @@ fun HomeScreen(username: String) {
         viewModel.loadProducts()
     }
     HomeContent(
-        username = username,
         state = viewModel.uiState,
         onQueryChange = viewModel::onQueryChange,
         onRetry = viewModel::loadProducts,
+        onProductClick = onProductClick,
     )
 }
 
 /** Solo pinta. No conoce el ViewModel: así hay previews sin Firebase. */
 @Composable
 fun HomeContent(
-    username: String,
     state: HomeUiState,
     onQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
+    onProductClick: (Product) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp),
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.home_greeting, username),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                    .semantics { heading() },
-            )
-        }
         item { SearchField(query = state.query, onQueryChange = onQueryChange) }
 
         when {
@@ -100,9 +91,9 @@ fun HomeContent(
                     message = stringResource(R.string.home_empty_message),
                 )
             }
-            state.isSearching -> searchResults(state.query, state.searchResults)
+            state.isSearching -> searchResults(state.query, state.searchResults, onProductClick)
             else -> state.sections.forEach { section ->
-                item(key = section.titleRes) { ProductStrip(section) }
+                item(key = section.titleRes) { ProductStrip(section, onProductClick) }
             }
         }
     }
@@ -136,7 +127,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** Una tira horizontal: título + productos que se deslizan de lado. */
 @Composable
-private fun ProductStrip(section: HomeSection) {
+private fun ProductStrip(section: HomeSection, onProductClick: (Product) -> Unit) {
     Column(modifier = Modifier.padding(bottom = 16.dp)) {
         Text(
             text = stringResource(section.titleRes),
@@ -150,7 +141,11 @@ private fun ProductStrip(section: HomeSection) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(section.products, key = { it.id }) { product ->
-                ProductCard(product = product, modifier = Modifier.width(CARD_WIDTH))
+                ProductCard(
+                    product = product,
+                    modifier = Modifier.width(CARD_WIDTH),
+                    onClick = { onProductClick(product) },
+                )
             }
         }
     }
@@ -160,6 +155,7 @@ private fun ProductStrip(section: HomeSection) {
 private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
     query: String,
     results: List<Product>,
+    onProductClick: (Product) -> Unit,
 ) {
     item {
         // liveRegion: TalkBack anuncia "3 resultados" mientras escribes, sin tener que buscarlo.
@@ -180,7 +176,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             row.forEach { product ->
-                ProductCard(product = product, modifier = Modifier.weight(1f))
+                ProductCard(
+                    product = product,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onProductClick(product) },
+                )
             }
             // Si la última fila tiene uno solo, un hueco para que no se estire a todo el ancho.
             if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
@@ -247,7 +247,6 @@ private val previewProducts = listOf(
 private fun HomeStripsPreview() {
     ProyectoPAMNTheme {
         HomeContent(
-            username = "Ana",
             state = HomeUiState(
                 isLoading = false,
                 sections = listOf(
@@ -257,6 +256,7 @@ private fun HomeStripsPreview() {
             ),
             onQueryChange = {},
             onRetry = {},
+            onProductClick = {},
         )
     }
 }
@@ -266,7 +266,6 @@ private fun HomeStripsPreview() {
 private fun HomeSearchPreview() {
     ProyectoPAMNTheme {
         HomeContent(
-            username = "Ana",
             state = HomeUiState(
                 query = "bici",
                 isLoading = false,
@@ -275,6 +274,7 @@ private fun HomeSearchPreview() {
             ),
             onQueryChange = {},
             onRetry = {},
+            onProductClick = {},
         )
     }
 }

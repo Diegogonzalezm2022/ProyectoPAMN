@@ -35,7 +35,6 @@
     <string name="retry">Reintentar</string>
 
     <!-- Home -->
-    <string name="home_greeting">Hola, %1$s</string>
     <string name="home_search_label">Buscar productos</string>
     <string name="home_search_clear">Borrar búsqueda</string>
     <string name="home_section_newest">Novedades</string>
@@ -49,6 +48,19 @@
         <item quantity="other">%d resultados</item>
     </plurals>
     <string name="home_error_generic">No se han podido cargar los productos. Comprueba tu conexión y vuelve a intentarlo.</string>
+
+    <!-- Detalle de producto -->
+    <string name="detail_back">Volver</string>
+    <string name="detail_favorite">Favorito</string>
+    <string name="detail_favorite_error">No se ha podido guardar el favorito. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="detail_photo_description">Foto %1$d de %2$d: %3$s</string>
+    <string name="detail_photo_counter">%1$d / %2$d</string>
+    <string name="detail_sold">Vendido</string>
+    <string name="detail_published">Publicado el %1$s</string>
+    <string name="detail_description_title">Descripción</string>
+    <string name="detail_no_description">El vendedor no ha añadido descripción.</string>
+    <string name="detail_chat">Chatear con el vendedor</string>
+    <string name="detail_chat_soon">El chat estará disponible muy pronto.</string>
 
     <!-- Mis productos -->
     <plurals name="my_products_photo_count">

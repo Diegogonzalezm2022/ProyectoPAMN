@@ -21,8 +21,8 @@ import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
  * Tarjeta de producto para escaparates (Home, y más adelante Favoritos):
  * foto cuadrada, precio destacado y título.
  *
- * @param onClick `null` mientras no haya pantalla de detalle: así la tarjeta no parece
- *   pulsable sin hacer nada (eso confunde y TalkBack anunciaría un botón que no funciona).
+ * @param onClick qué hacer al pulsarla (normalmente abrir el detalle). Si es `null`, la tarjeta
+ *   no parece pulsable: TalkBack no anuncia un botón que no hace nada.
  */
 @Composable
 fun ProductCard(
