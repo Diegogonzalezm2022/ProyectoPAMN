@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
@@ -154,7 +155,19 @@ fun ProyectoPAMNApp(
                             )
                         }
                     }
-                    AppDestinations.FAVORITES -> FavoritesScreen()
+                    AppDestinations.FAVORITES -> {
+                        val product = detailProduct
+                        if (product != null) {
+                            ProductDetailScreen(
+                                product = product,
+                                onBack = { detailProduct = null },
+                            )
+                        } else {
+                            FavoritesScreen(
+                                onProductClick = { p -> detailProduct = p }
+                            )
+                        }
+                    }
                     AppDestinations.CHATS -> ChatsScreen()
                     AppDestinations.MY_PRODUCTS -> {
                         val request = editorRequest
@@ -208,17 +221,4 @@ enum class AppDestinations(
     CHATS(R.string.nav_chats, R.drawable.ic_chat),
     MY_PRODUCTS(R.string.nav_my_products, R.drawable.ic_sell),
     PROFILE(R.string.nav_profile, R.drawable.ic_account_box),
-}
-
-@Composable
-fun FavoritesScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "Pestaña de Favoritos",
-            style = MaterialTheme.typography.headlineSmall
-        )
-    }
 }

@@ -32,6 +32,18 @@ class FirestoreFavoriteAdapter(
         favorite(userId, productId).delete().awaitTask()
     }
 
+    override suspend fun getFavorites(userId: String): List<String> = try {
+        firestore.collection(USERS)
+            .document(userId)
+            .collection(FAVORITES)
+            .get()
+            .awaitTask()
+            .documents
+            .map { it.id }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     private companion object {
         const val USERS = "users"
         const val FAVORITES = "favorites"

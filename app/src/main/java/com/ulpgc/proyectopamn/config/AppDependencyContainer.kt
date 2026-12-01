@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorViewModel
+import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsViewModel
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebaseAuthAdapter
@@ -17,22 +18,24 @@ import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryProduc
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
 import com.ulpgc.proyectopamn.application.usecase.CheckFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.CreateProductUseCase
-import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
-import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
-import com.ulpgc.proyectopamn.domain.ports.input.SetFavoriteInputPort
-import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
+import com.ulpgc.proyectopamn.application.usecase.GetFavoritesUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetHomeProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetMyProductsUseCase
-import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.application.usecase.LoginUseCase
 import com.ulpgc.proyectopamn.application.usecase.RegisterUseCase
+import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
+import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.CreateProductInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.GetFavoritesInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetHomeProductsInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetMyProductsInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.SetFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.UpdateProductInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
+import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
 
 /**
@@ -124,6 +127,24 @@ object AppDependencyContainer {
     /** Caso de uso "marcar / desmarcar favorito". */
     fun getSetFavoriteInputPort(context: Context, useMock: Boolean = false): SetFavoriteInputPort =
         SetFavoriteUseCase(getAuthOutputPort(context, useMock), getFavoriteOutputPort(useMock))
+
+    /** Caso de uso "obtener lista de productos favoritos". */
+    fun getGetFavoritesInputPort(context: Context, useMock: Boolean = false): GetFavoritesInputPort =
+        GetFavoritesUseCase(
+            getAuthOutputPort(context, useMock),
+            getFavoriteOutputPort(useMock),
+            getProductOutputPort(useMock)
+        )
+
+    /** Fábrica para FavoritesViewModel. */
+    fun getFavoritesViewModelFactory(context: Context) = viewModelFactory {
+        initializer {
+            FavoritesViewModel(
+                getFavorites = getGetFavoritesInputPort(context),
+                setFavorite = getSetFavoriteInputPort(context),
+            )
+        }
+    }
 
     /** Fábrica para el detalle: el ViewModel nace sabiendo de qué producto es. */
     fun getProductDetailViewModelFactory(context: Context, productId: String) = viewModelFactory {
