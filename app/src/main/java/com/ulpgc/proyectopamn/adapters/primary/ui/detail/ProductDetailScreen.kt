@@ -63,6 +63,7 @@ import java.util.Date
 fun ProductDetailScreen(
     product: Product,
     onBack: () -> Unit,
+    onContactSellerClick: (Product) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Un ViewModel por producto (la key): abrir otro producto no reutiliza el estado del anterior.
@@ -78,6 +79,7 @@ fun ProductDetailScreen(
         state = viewModel.uiState,
         onBack = onBack,
         onFavoriteClick = viewModel::onFavoriteClick,
+        onContactSellerClick = onContactSellerClick,
     )
 }
 
@@ -88,6 +90,7 @@ fun ProductDetailContent(
     state: ProductDetailUiState,
     onBack: () -> Unit,
     onFavoriteClick: () -> Unit,
+    onContactSellerClick: (Product) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // El botón "atrás" del sistema hace lo mismo que la flecha: navegación predecible.
@@ -189,22 +192,15 @@ fun ProductDetailContent(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            // El chat aún no existe: el botón está, pero deshabilitado y explicando por qué,
-            // para no prometer algo que no funciona (regla 5 de Shneiderman: prevenir errores).
             Button(
-                onClick = {},
-                enabled = false,
+                onClick = { onContactSellerClick(product) },
+                enabled = true,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
-                Text(stringResource(R.string.detail_chat))
+                Text("Contactar al vendedor")
             }
-            Text(
-                text = stringResource(R.string.detail_chat_soon),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

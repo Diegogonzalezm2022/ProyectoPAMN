@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,13 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatConversationScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
-import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.user.UserProfileScreen
@@ -51,31 +49,35 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ProyectoPAMNTheme {
-                MainAppHost()
+                MainRootScreen()
             }
         }
     }
 }
 
+/**
+ * Raíz de la app: si el usuario no tiene sesión iniciada, muestra [AuthScreen].
+ * Si ya inició sesión, muestra [ProyectoPAMNApp].
+ */
 @Composable
-fun MainAppHost() {
+fun MainRootScreen() {
     val context = LocalContext.current
     val authInputPort = remember { AppDependencyContainer.getAuthInputPort(context) }
-
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
-    var isCheckingSession by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(true) }
 
-    // Al abrir la app se pregunta (una vez) si había una sesión guardada.
     LaunchedEffect(Unit) {
-        currentUser = authInputPort.getCurrentUser()
-        isCheckingSession = false
+        val user = authInputPort.getCurrentUser()
+        currentUser = user
+        isLoading = false
     }
 
-    if (isCheckingSession) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                modifier = Modifier.semantics { contentDescription = "Cargando" }
-            )
+    if (isLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
         }
     } else if (currentUser == null) {
         AuthScreen(
@@ -106,10 +108,29 @@ fun ProyectoPAMNApp(
     var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }
     // Si no es null, en la pestaña "Mis productos" se ve el editor en vez de la lista.
     var editorRequest by remember { mutableStateOf<EditorRequest?>(null) }
-    // Si no es null, en la pestaña "Home" se ve el detalle de ese producto.
+    // Si no es null, se ve el detalle de ese producto.
     var detailProduct by remember { mutableStateOf<Product?>(null) }
+    // Si no es null, se ve la conversación de chat individual.
+    var activeChatId by remember { mutableStateOf<String?>(null) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    val onContactSeller: (Product) -> Unit = { product ->
+        scope.launch {
+            val chatResult = AppDependencyContainer.getGetOrCreateChatInputPort(context).execute(
+                productId = product.id,
+                productTitle = product.title,
+                productImage = product.mainImage,
+                sellerId = product.sellerId
+            )
+            chatResult.onSuccess { chat ->
+                detailProduct = null
+                activeChatId = chat.id
+                currentDestination = AppDestinations.CHATS
+            }
+        }
+    }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -127,6 +148,7 @@ fun ProyectoPAMNApp(
                         currentDestination = it
                         editorRequest = null
                         detailProduct = null
+                        activeChatId = null
                     }
                 )
             }
@@ -152,6 +174,7 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
+                                onContactSellerClick = onContactSeller,
                             )
                         }
                     }
@@ -161,6 +184,7 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
+                                onContactSellerClick = onContactSeller,
                             )
                         } else {
                             FavoritesScreen(
@@ -168,7 +192,19 @@ fun ProyectoPAMNApp(
                             )
                         }
                     }
-                    AppDestinations.CHATS -> ChatsScreen()
+                    AppDestinations.CHATS -> {
+                        val chatId = activeChatId
+                        if (chatId != null) {
+                            ChatConversationScreen(
+                                chatId = chatId,
+                                onBack = { activeChatId = null }
+                            )
+                        } else {
+                            ChatsScreen(
+                                onChatClick = { chat -> activeChatId = chat.id }
+                            )
+                        }
+                    }
                     AppDestinations.MY_PRODUCTS -> {
                         val request = editorRequest
                         if (request == null) {
@@ -203,10 +239,6 @@ fun ProyectoPAMNApp(
     }
 }
 
-/**
- * Petición de abrir el editor: con un producto (editar) o sin él (crear).
- * La `key` es distinta cada vez para que el editor estrene ViewModel en cada apertura.
- */
 private data class EditorRequest(
     val product: Product?,
     val key: String = "editor_${System.nanoTime()}",

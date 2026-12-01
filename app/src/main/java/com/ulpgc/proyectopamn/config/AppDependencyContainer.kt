@@ -4,37 +4,50 @@ import android.content.Context
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthViewModel
+import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatConversationViewModel
+import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsViewModel
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebaseAuthAdapter
+import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreChatAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreFavoriteAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreProductAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryAuthGateway
+import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryChatRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryFavoriteRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryProductRepository
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
 import com.ulpgc.proyectopamn.application.usecase.CheckFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.CreateProductUseCase
+import com.ulpgc.proyectopamn.application.usecase.GetChatMessagesUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetFavoritesUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetHomeProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetMyProductsUseCase
+import com.ulpgc.proyectopamn.application.usecase.GetOrCreateChatUseCase
+import com.ulpgc.proyectopamn.application.usecase.GetUserChatsUseCase
 import com.ulpgc.proyectopamn.application.usecase.LoginUseCase
 import com.ulpgc.proyectopamn.application.usecase.RegisterUseCase
+import com.ulpgc.proyectopamn.application.usecase.SendMessageUseCase
 import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.CreateProductInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetFavoritesInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetHomeProductsInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetMyProductsInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.GetOrCreateChatInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.GetUserChatsInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.SendMessageInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SetFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.UpdateProductInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
+import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
 
@@ -66,7 +79,7 @@ object AppDependencyContainer {
      * Una sola instancia para toda la app, compartida por todos los casos de uso
      * que necesitan saber quién tiene la sesión iniciada.
      */
-    private fun getAuthOutputPort(context: Context, useMock: Boolean): AuthOutputPort =
+    fun getAuthOutputPort(context: Context, useMock: Boolean = false): AuthOutputPort =
         authOutputPortInstance ?: if (useMock) {
             InMemoryAuthGateway()
         } else {
@@ -119,6 +132,47 @@ object AppDependencyContainer {
         }.also {
             favoriteOutputPortInstance = it
         }
+
+    private var chatOutputPortInstance: ChatOutputPort? = null
+
+    /** Puerto de salida de chats: Firestore (colección `chats`) o memoria para probar. */
+    private fun getChatOutputPort(useMock: Boolean): ChatOutputPort =
+        chatOutputPortInstance ?: if (useMock) {
+            InMemoryChatRepository()
+        } else {
+            FirestoreChatAdapter()
+        }.also {
+            chatOutputPortInstance = it
+        }
+
+    fun getGetOrCreateChatInputPort(context: Context, useMock: Boolean = false): GetOrCreateChatInputPort =
+        GetOrCreateChatUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+
+    fun getGetUserChatsInputPort(context: Context, useMock: Boolean = false): GetUserChatsInputPort =
+        GetUserChatsUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+
+    fun getGetChatMessagesInputPort(context: Context, useMock: Boolean = false): GetChatMessagesInputPort =
+        GetChatMessagesUseCase(getChatOutputPort(useMock))
+
+    fun getSendMessageInputPort(context: Context, useMock: Boolean = false): SendMessageInputPort =
+        SendMessageUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+
+    fun getChatsViewModelFactory(context: Context) = viewModelFactory {
+        initializer {
+            ChatsViewModel(getGetUserChatsInputPort(context))
+        }
+    }
+
+    fun getChatConversationViewModelFactory(context: Context, chatId: String) = viewModelFactory {
+        initializer {
+            ChatConversationViewModel(
+                chatId = chatId,
+                authOutputPort = getAuthOutputPort(context, false),
+                getChatMessages = getGetChatMessagesInputPort(context),
+                sendMessage = getSendMessageInputPort(context),
+            )
+        }
+    }
 
     /** Caso de uso "¿es favorito?". */
     fun getCheckFavoriteInputPort(context: Context, useMock: Boolean = false): CheckFavoriteInputPort =
