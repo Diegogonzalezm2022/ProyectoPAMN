@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductError
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.domain.model.ProductValidator
 import com.ulpgc.proyectopamn.domain.ports.input.CreateProductInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.UpdateProductInputPort
@@ -29,6 +30,7 @@ class ProductEditorViewModel(
         title = productToEdit?.title.orEmpty(),
         description = productToEdit?.description.orEmpty(),
         priceText = productToEdit?.let { PriceInput.format(it.priceInCents) }.orEmpty(),
+        tags = productToEdit?.tags ?: emptyList(),
         images = productToEdit?.images ?: emptyList(),
     )
 
@@ -53,6 +55,15 @@ class ProductEditorViewModel(
         update(uiState.copy(priceText = value))
     }
 
+    /** Marca o desmarca una etiqueta. Con el máximo ya marcado, no deja añadir más. */
+    fun onTagClick(tag: ProductTag) {
+        val tags = uiState.tags
+        when {
+            tag in tags -> update(uiState.copy(tags = tags - tag))
+            tags.size < ProductValidator.MAX_TAGS -> update(uiState.copy(tags = tags + tag))
+        }
+    }
+
     fun onImagesChange(newImages: List<String>) {
         update(uiState.copy(images = newImages))
     }
@@ -65,9 +76,9 @@ class ProductEditorViewModel(
 
         viewModelScope.launch {
             val result = if (productToEdit == null) {
-                createProduct.execute(state.title, state.description, priceInCents, state.images)
+                createProduct.execute(state.title, state.description, priceInCents, state.tags, state.images)
             } else {
-                updateProduct.execute(productToEdit.id, state.title, state.description, priceInCents, state.images)
+                updateProduct.execute(productToEdit.id, state.title, state.description, priceInCents, state.tags, state.images)
             }
             uiState = result.fold(
                 onSuccess = {
@@ -95,10 +106,11 @@ class ProductEditorViewModel(
         return copy(
             titleErrorRes = if (titleTouched && !titleOk) R.string.editor_error_title else null,
             priceErrorRes = if (priceTouched && !priceOk) R.string.editor_error_price else null,
-            canSave = titleOk && priceOk,
+            canSave = titleOk && priceOk && ProductValidator.areValidTags(tags),
             hasChanges = title != initial.title ||
                 description != initial.description ||
                 priceText != initial.priceText ||
+                tags != initial.tags ||
                 images != initial.images,
         )
     }
@@ -106,6 +118,7 @@ class ProductEditorViewModel(
     private fun Throwable.toMessageRes(): Int = when (this) {
         ProductError.EmptyTitle -> R.string.editor_error_title
         ProductError.InvalidPrice -> R.string.editor_error_price
+        ProductError.InvalidTags -> R.string.editor_tags_hint
         ProductError.NotLoggedIn -> R.string.my_products_error_not_logged_in
         ProductError.NotFound -> R.string.editor_error_not_found
         ProductError.NotOwner -> R.string.editor_error_not_owner

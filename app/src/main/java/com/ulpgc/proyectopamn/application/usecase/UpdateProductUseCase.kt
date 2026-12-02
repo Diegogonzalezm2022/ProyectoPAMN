@@ -2,6 +2,7 @@ package com.ulpgc.proyectopamn.application.usecase
 
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductError
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.domain.model.ProductValidator
 import com.ulpgc.proyectopamn.domain.ports.input.UpdateProductInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
@@ -17,10 +18,11 @@ class UpdateProductUseCase(
         title: String,
         description: String,
         priceInCents: Long,
+        tags: List<ProductTag>,
         images: List<String>
     ): Result<Product> {
         val cleanTitle = title.trim()
-        ProductValidator.validate(cleanTitle, priceInCents)?.let { return Result.failure(it) }
+        ProductValidator.validate(cleanTitle, priceInCents, tags)?.let { return Result.failure(it) }
 
         val user = authOutputPort.getCurrentUser()
             ?: return Result.failure(ProductError.NotLoggedIn)
@@ -37,6 +39,7 @@ class UpdateProductUseCase(
             description = description.trim(),
             priceInCents = priceInCents,
             images = images,
+            tags = tags.distinct(),
         )
         return productOutputPort.save(updated)
     }

@@ -14,6 +14,12 @@ interface ProductOutputPort {
 
     suspend fun findById(id: String): Product?
 
+    /**
+     * Varios productos de una vez, en el mismo orden que [ids]. Los que ya no existen se omiten.
+     * Si falla la conexión, lanza la excepción.
+     */
+    suspend fun findByIds(ids: List<String>): List<Product>
+
     suspend fun findBySeller(sellerId: String): List<Product>
 
     /** Productos **en venta** de todos los vendedores, de más nuevo a más viejo (como mucho [limit]). */

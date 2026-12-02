@@ -2,30 +2,86 @@ package com.ulpgc.proyectopamn.adapters.primary.ui.chats
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.EmptyScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.ErrorScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.LoadingScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.UserAvatar
+import com.ulpgc.proyectopamn.config.AppDependencyContainer
+import com.ulpgc.proyectopamn.domain.model.Chat
+import com.ulpgc.proyectopamn.domain.model.ChatPreview
+import com.ulpgc.proyectopamn.domain.model.MessageType
+import com.ulpgc.proyectopamn.domain.model.UserProfile
 import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 
 /**
- * Lista de chats. De momento solo el estado vacío: los chats de verdad
- * (modelo, puertos, Firestore) irán en su propia rama.
+ * Lista de chats con dos secciones (Comprando / Vendiendo).
+ *
+ * @param userId quien tiene la sesión: cada usuario estrena ViewModel, para no ver chats de otro.
  */
 @Composable
-fun ChatsScreen() {
+fun ChatsScreen(
+    userId: String,
+    onChatClick: (Chat) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val viewModel: ChatsViewModel = viewModel(
+        key = "chats_$userId",
+        factory = AppDependencyContainer.getChatsViewModelFactory(context),
+    )
+    // Cambiar `attempt` vuelve a lanzar el efecto: así funciona "Reintentar".
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(userId, attempt) {
+        viewModel.observeChats()
+    }
+
+    ChatsContent(
+        state = viewModel.uiState,
+        onTabSelected = viewModel::onTabSelected,
+        onRetry = { attempt++ },
+        onChatClick = onChatClick,
+    )
+}
+
+@Composable
+fun ChatsContent(
+    state: ChatsUiState,
+    onTabSelected: (Int) -> Unit,
+    onRetry: () -> Unit,
+    onChatClick: (Chat) -> Unit,
+) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.chats_title),
@@ -34,30 +90,116 @@ fun ChatsScreen() {
                 .padding(16.dp)
                 .semantics { heading() },
         )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.chats_empty_title),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+
+        PrimaryTabRow(selectedTabIndex = state.selectedTab) {
+            Tab(
+                selected = state.selectedTab == 0,
+                onClick = { onTabSelected(0) },
+                text = { Text(stringResource(R.string.chats_tab_buying, state.buyerChats.size)) },
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Tab(
+                selected = state.selectedTab == 1,
+                onClick = { onTabSelected(1) },
+                text = { Text(stringResource(R.string.chats_tab_selling, state.sellerChats.size)) },
+            )
+        }
+
+        val isBuying = state.selectedTab == 0
+        val chats = if (isBuying) state.buyerChats else state.sellerChats
+        when {
+            state.isLoading -> LoadingScreen(R.string.chats_loading)
+            state.errorRes != null -> ErrorScreen(state.errorRes, onRetry)
+            chats.isEmpty() -> EmptyScreen(
+                icon = Icons.Outlined.ChatBubbleOutline,
+                titleRes = if (isBuying) R.string.chats_empty_buying_title else R.string.chats_empty_selling_title,
+                messageRes = if (isBuying) R.string.chats_empty_buying_message else R.string.chats_empty_selling_message,
+            )
+            else -> LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(chats, key = { it.chat.id }) { preview ->
+                    ChatItemCard(preview, onClick = { onChatClick(preview.chat) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatItemCard(preview: ChatPreview, onClick: () -> Unit) {
+    val chat = preview.chat
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UserAvatar(photoUrl = preview.otherUser?.photoUrl)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = otherUserName(preview.otherUser),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = chat.productTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when (chat.lastMessageType) {
+                        MessageType.TEXT -> chat.lastMessage
+                        MessageType.PHOTO -> stringResource(R.string.chats_last_photo)
+                        MessageType.OFFER -> stringResource(R.string.chats_last_offer)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.chats_empty_message),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
+                text = formatChatTime(chat.lastMessageTimestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
+/** Nombre de la otra persona, o "Usuario" si no se ha podido cargar o borró su cuenta. */
+@Composable
+internal fun otherUserName(user: UserProfile?): String =
+    user?.username?.ifBlank { null } ?: stringResource(R.string.chat_unknown_user)
+
 @Preview(showBackground = true)
 @Composable
-private fun ChatsScreenPreview() {
-    ProyectoPAMNTheme { ChatsScreen() }
+private fun ChatsPreview() {
+    ProyectoPAMNTheme {
+        ChatsContent(
+            state = ChatsUiState(
+                isLoading = false,
+                buyerChats = listOf(
+                    ChatPreview(
+                        chat = Chat(
+                            id = "1",
+                            productTitle = "Bicicleta de montaña",
+                            lastMessage = "¿Sigue disponible?",
+                            lastMessageTimestamp = 1_764_331_200_000,
+                        ),
+                        otherUser = UserProfile(username = "Ana"),
+                    ),
+                ),
+            ),
+            onTabSelected = {},
+            onRetry = {},
+            onChatClick = {},
+        )
+    }
 }

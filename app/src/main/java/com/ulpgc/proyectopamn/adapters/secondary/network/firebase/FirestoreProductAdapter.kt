@@ -3,10 +3,12 @@ package com.ulpgc.proyectopamn.adapters.secondary.network.firebase
 import android.net.Uri
 import android.util.Log
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductStatus
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
 
 /**
@@ -19,6 +21,7 @@ import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
  *   title, description, priceInCents, sellerId,
  *   status:    "AVAILABLE" | "SOLD"
  *   images:    [url portada, url 2, ...]
+ *   tags:      ["SPORTS", "VEHICLES"]
  *   createdAt: 1764331200000   (milisegundos; para ordenar por "novedades")
  * ```
  *
@@ -67,6 +70,15 @@ class FirestoreProductAdapter(
         products.document(id).get().awaitTask().toProduct()
     } catch (_: Exception) {
         null
+    }
+
+    // Una consulta cada 10 ids (límite seguro de `whereIn`) en vez de una lectura por producto.
+    override suspend fun findByIds(ids: List<String>): List<Product> {
+        val found = ids.chunked(WHERE_IN_LIMIT).flatMap { chunk ->
+            val snapshot = products.whereIn(FieldPath.documentId(), chunk).get().awaitTask()
+            snapshot.requireReliable().documents.mapNotNull { it.toProduct() }
+        }.associateBy { it.id }
+        return ids.mapNotNull { found[it] }
     }
 
     override suspend fun findBySeller(sellerId: String): List<Product> = try {
@@ -136,6 +148,7 @@ class FirestoreProductAdapter(
         FIELD_SELLER_ID to sellerId,
         FIELD_STATUS to status.name,
         FIELD_IMAGES to images,
+        FIELD_TAGS to tags.map { it.name },
         FIELD_CREATED_AT to createdAt,
     )
 
@@ -154,6 +167,9 @@ class FirestoreProductAdapter(
             priceInCents = price,
             sellerId = getString(FIELD_SELLER_ID) ?: "",
             images = images,
+            // Una etiqueta desconocida (de otra versión de la app) se ignora.
+            tags = (get(FIELD_TAGS) as? List<*>).orEmpty()
+                .mapNotNull { name -> ProductTag.entries.find { it.name == name } },
             // Si en la base de datos hay un valor raro, se trata como "en venta" en vez de romper la app.
             status = ProductStatus.entries.find { it.name == getString(FIELD_STATUS) } ?: ProductStatus.AVAILABLE,
             // Productos antiguos sin fecha: 0, así salen los últimos en "novedades".
@@ -164,12 +180,14 @@ class FirestoreProductAdapter(
     private companion object {
         const val TAG = "FirestoreProductAdapter"
         const val COLLECTION = "products"
+        const val WHERE_IN_LIMIT = 10
         const val FIELD_TITLE = "title"
         const val FIELD_DESCRIPTION = "description"
         const val FIELD_PRICE = "priceInCents"
         const val FIELD_SELLER_ID = "sellerId"
         const val FIELD_STATUS = "status"
         const val FIELD_IMAGES = "images"
+        const val FIELD_TAGS = "tags"
         const val FIELD_CREATED_AT = "createdAt"
     }
 }

@@ -7,16 +7,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,10 +35,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatConversationScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
-import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.user.UserProfileScreen
@@ -51,31 +55,36 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ProyectoPAMNTheme {
-                MainAppHost()
+                MainRootScreen()
             }
         }
     }
 }
 
+/**
+ * Raíz de la app: si el usuario no tiene sesión iniciada, muestra [AuthScreen].
+ * Si ya inició sesión, muestra [ProyectoPAMNApp].
+ */
 @Composable
-fun MainAppHost() {
+fun MainRootScreen() {
     val context = LocalContext.current
     val authInputPort = remember { AppDependencyContainer.getAuthInputPort(context) }
-
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
-    var isCheckingSession by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(true) }
 
-    // Al abrir la app se pregunta (una vez) si había una sesión guardada.
     LaunchedEffect(Unit) {
-        currentUser = authInputPort.getCurrentUser()
-        isCheckingSession = false
+        val user = authInputPort.getCurrentUser()
+        currentUser = user
+        isLoading = false
     }
 
-    if (isCheckingSession) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                modifier = Modifier.semantics { contentDescription = "Cargando" }
-            )
+    if (isLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val description = stringResource(R.string.app_loading)
+            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = description })
         }
     } else if (currentUser == null) {
         AuthScreen(
@@ -106,12 +115,26 @@ fun ProyectoPAMNApp(
     var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }
     // Si no es null, en la pestaña "Mis productos" se ve el editor en vez de la lista.
     var editorRequest by remember { mutableStateOf<EditorRequest?>(null) }
-    // Si no es null, en la pestaña "Home" se ve el detalle de ese producto.
+    // Si no es null, se ve el detalle de ese producto.
     var detailProduct by remember { mutableStateOf<Product?>(null) }
+    // Si no es null, se ve la conversación de chat individual.
+    var activeChatId by remember { mutableStateOf<String?>(null) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // Ir a la conversación desde el detalle de un producto.
+    val openChat: (String) -> Unit = { chatId ->
+        detailProduct = null
+        activeChatId = chatId
+        currentDestination = AppDestinations.CHATS
+    }
+    // La conversación es la única pantalla sin footer.
+    val isInConversation = currentDestination == AppDestinations.CHATS && activeChatId != null
+
     NavigationSuiteScaffold(
+        layoutType = if (isInConversation) NavigationSuiteType.None
+        else NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo()),
         navigationSuiteItems = {
             AppDestinations.entries.forEach {
                 item(
@@ -127,6 +150,7 @@ fun ProyectoPAMNApp(
                         currentDestination = it
                         editorRequest = null
                         detailProduct = null
+                        activeChatId = null
                     }
                 )
             }
@@ -140,6 +164,8 @@ fun ProyectoPAMNApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    // Avisa de que este hueco ya está puesto: si no, el teclado lo sumaría otra vez.
+                    .consumeWindowInsets(innerPadding)
             ) {
                 when (currentDestination) {
                     AppDestinations.HOME -> {
@@ -152,6 +178,7 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
+                                onChatOpened = openChat,
                             )
                         }
                     }
@@ -161,14 +188,30 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
+                                onChatOpened = openChat,
                             )
                         } else {
                             FavoritesScreen(
+                                userId = currentUser.id,
                                 onProductClick = { p -> detailProduct = p }
                             )
                         }
                     }
-                    AppDestinations.CHATS -> ChatsScreen()
+                    AppDestinations.CHATS -> {
+                        val chatId = activeChatId
+                        if (chatId != null) {
+                            ChatConversationScreen(
+                                userId = currentUser.id,
+                                chatId = chatId,
+                                onBack = { activeChatId = null }
+                            )
+                        } else {
+                            ChatsScreen(
+                                userId = currentUser.id,
+                                onChatClick = { chat -> activeChatId = chat.id }
+                            )
+                        }
+                    }
                     AppDestinations.MY_PRODUCTS -> {
                         val request = editorRequest
                         if (request == null) {
