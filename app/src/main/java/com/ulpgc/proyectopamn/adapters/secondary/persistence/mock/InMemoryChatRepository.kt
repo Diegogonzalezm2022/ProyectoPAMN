@@ -1,13 +1,20 @@
 package com.ulpgc.proyectopamn.adapters.secondary.persistence.mock
 
 import com.ulpgc.proyectopamn.domain.model.Chat
+import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.OfferStatus
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
-/** Repositorio en memoria para chats y mensajes. */
+/** Repositorio en memoria para chats y mensajes. Los [MutableStateFlow] avisan de cada cambio. */
 class InMemoryChatRepository : ChatOutputPort {
-    private val chats = mutableMapOf<String, Chat>()
-    private val messages = mutableMapOf<String, MutableList<ChatMessage>>()
+    private val chats = MutableStateFlow<Map<String, Chat>>(emptyMap())
+    private val messages = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
+    private var nextId = 1
 
     override suspend fun getOrCreateChat(
         productId: String,
@@ -17,50 +24,51 @@ class InMemoryChatRepository : ChatOutputPort {
         buyerId: String
     ): Chat {
         val chatId = "${productId}_${buyerId}"
-        return chats.getOrPut(chatId) {
-            Chat(
-                id = chatId,
-                productId = productId,
-                productTitle = productTitle,
-                productImage = productImage,
-                sellerId = sellerId,
-                buyerId = buyerId,
-                lastMessage = "Conversación iniciada",
-                lastMessageTimestamp = System.currentTimeMillis()
-            )
-        }
+        chats.value[chatId]?.let { return it }
+        val chat = Chat(
+            id = chatId,
+            productId = productId,
+            productTitle = productTitle,
+            productImage = productImage,
+            sellerId = sellerId,
+            buyerId = buyerId,
+        )
+        chats.update { it + (chatId to chat) }
+        return chat
     }
 
-    override suspend fun getBuyerChats(buyerId: String): List<Chat> =
-        chats.values.filter { it.buyerId == buyerId }.sortedByDescending { it.lastMessageTimestamp }
+    override suspend fun getChatById(chatId: String): Chat? = chats.value[chatId]
 
-    override suspend fun getSellerChats(sellerId: String): List<Chat> =
-        chats.values.filter { it.sellerId == sellerId }.sortedByDescending { it.lastMessageTimestamp }
+    override fun observeBuyerChats(buyerId: String): Flow<List<Chat>> = observeChats { it.buyerId == buyerId }
 
-    override suspend fun getChatById(chatId: String): Chat? = chats[chatId]
+    override fun observeSellerChats(sellerId: String): Flow<List<Chat>> = observeChats { it.sellerId == sellerId }
 
-    override suspend fun getMessages(chatId: String): List<ChatMessage> =
-        messages[chatId]?.toList() ?: emptyList()
+    private fun observeChats(filter: (Chat) -> Boolean): Flow<List<Chat>> =
+        chats.map { all -> all.values.filter(filter).sortedByDescending { it.lastMessageTimestamp } }
 
-    override suspend fun sendMessage(chatId: String, senderId: String, text: String): ChatMessage {
-        val msgList = messages.getOrPut(chatId) { mutableListOf() }
-        val now = System.currentTimeMillis()
-        val msg = ChatMessage(
-            id = "msg_${now}_${msgList.size}",
-            chatId = chatId,
-            senderId = senderId,
-            text = text,
-            timestamp = now
+    override fun observeMessages(chatId: String): Flow<List<ChatMessage>> =
+        messages.map { it[chatId].orEmpty() }
+
+    override suspend fun sendMessage(message: ChatMessage) {
+        val saved = message.copy(id = "msg_${nextId++}", timestamp = System.currentTimeMillis())
+        messages.update { it + (saved.chatId to it[saved.chatId].orEmpty() + saved) }
+        val chat = chats.value[saved.chatId] ?: return
+        val updated = chat.copy(
+            lastMessage = saved.text,
+            lastMessageType = saved.type,
+            lastMessageTimestamp = saved.timestamp,
         )
-        msgList.add(msg)
+        chats.update { it + (chat.id to updated) }
+    }
 
-        val existingChat = chats[chatId]
-        if (existingChat != null) {
-            chats[chatId] = existingChat.copy(
-                lastMessage = text,
-                lastMessageTimestamp = now
-            )
+    override suspend fun answerOffer(chatId: String, messageId: String, status: OfferStatus) {
+        val offer = messages.value[chatId].orEmpty().find { it.id == messageId }?.offer
+        if (offer?.status != OfferStatus.PENDING) throw ChatError.OfferClosed
+        messages.update { all ->
+            val changed = all[chatId].orEmpty().map {
+                if (it.id == messageId) it.copy(offer = offer.copy(status = status)) else it
+            }
+            all + (chatId to changed)
         }
-        return msg
     }
 }
