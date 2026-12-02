@@ -1,8 +1,6 @@
 package com.ulpgc.proyectopamn.domain.ports.input
 
-import com.ulpgc.proyectopamn.domain.model.ChatMessage
-
-/** Caso de uso: enviar un mensaje en una conversación. */
+/** Caso de uso: enviar un mensaje de texto en una conversación. */
 interface SendMessageInputPort {
-    suspend fun execute(chatId: String, text: String): Result<ChatMessage>
+    suspend fun execute(chatId: String, text: String): Result<Unit>
 }

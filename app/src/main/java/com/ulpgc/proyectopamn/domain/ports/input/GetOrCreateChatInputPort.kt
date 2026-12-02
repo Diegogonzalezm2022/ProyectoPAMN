@@ -1,13 +1,9 @@
 package com.ulpgc.proyectopamn.domain.ports.input
 
 import com.ulpgc.proyectopamn.domain.model.Chat
+import com.ulpgc.proyectopamn.domain.model.Product
 
-/** Caso de uso: obtener o crear un chat sobre un producto entre comprador y vendedor. */
+/** Caso de uso: obtener o crear el chat del usuario actual con el vendedor de un producto. */
 interface GetOrCreateChatInputPort {
-    suspend fun execute(
-        productId: String,
-        productTitle: String,
-        productImage: String?,
-        sellerId: String
-    ): Result<Chat>
+    suspend fun execute(product: Product): Result<Chat>
 }

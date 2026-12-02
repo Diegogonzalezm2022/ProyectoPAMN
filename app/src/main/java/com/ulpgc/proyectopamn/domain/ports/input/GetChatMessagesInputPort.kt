@@ -1,9 +1,9 @@
 package com.ulpgc.proyectopamn.domain.ports.input
 
-import com.ulpgc.proyectopamn.domain.model.Chat
-import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.Conversation
+import kotlinx.coroutines.flow.Flow
 
-/** Caso de uso: cargar la información de un chat y su historial de mensajes. */
+/** Caso de uso: ver una conversación en tiempo real. Si falla, el Flow termina con la excepción. */
 interface GetChatMessagesInputPort {
-    suspend fun execute(chatId: String): Result<Pair<Chat?, List<ChatMessage>>>
+    fun execute(chatId: String): Flow<Conversation>
 }

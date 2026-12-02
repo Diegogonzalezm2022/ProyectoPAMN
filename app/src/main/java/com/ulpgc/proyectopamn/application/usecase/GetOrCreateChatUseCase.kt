@@ -1,7 +1,8 @@
 package com.ulpgc.proyectopamn.application.usecase
 
 import com.ulpgc.proyectopamn.domain.model.Chat
-import com.ulpgc.proyectopamn.domain.model.ProductError
+import com.ulpgc.proyectopamn.domain.model.ChatError
+import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.GetOrCreateChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
@@ -12,18 +13,14 @@ class GetOrCreateChatUseCase(
     private val chatOutputPort: ChatOutputPort,
 ) : GetOrCreateChatInputPort {
 
-    override suspend fun execute(
-        productId: String,
-        productTitle: String,
-        productImage: String?,
-        sellerId: String
-    ): Result<Chat> = runCatching {
-        val user = authOutputPort.getCurrentUser() ?: throw ProductError.NotLoggedIn
+    override suspend fun execute(product: Product): Result<Chat> = runCatching {
+        val user = authOutputPort.getCurrentUser() ?: throw ChatError.NotLoggedIn
+        if (product.sellerId == user.id) throw ChatError.OwnProduct
         chatOutputPort.getOrCreateChat(
-            productId = productId,
-            productTitle = productTitle,
-            productImage = productImage,
-            sellerId = sellerId,
+            productId = product.id,
+            productTitle = product.title,
+            productImage = product.mainImage,
+            sellerId = product.sellerId,
             buyerId = user.id
         )
     }

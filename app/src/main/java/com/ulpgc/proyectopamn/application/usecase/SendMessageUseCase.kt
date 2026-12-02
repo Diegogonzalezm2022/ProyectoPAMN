@@ -1,20 +1,20 @@
 package com.ulpgc.proyectopamn.application.usecase
 
+import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
-import com.ulpgc.proyectopamn.domain.model.ProductError
 import com.ulpgc.proyectopamn.domain.ports.input.SendMessageInputPort
-import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 
-/** Caso de uso para enviar un nuevo mensaje dentro de un chat. */
+/** Caso de uso para enviar un nuevo mensaje de texto dentro de un chat. */
 class SendMessageUseCase(
-    private val authOutputPort: AuthOutputPort,
+    private val chatAccess: ChatAccess,
     private val chatOutputPort: ChatOutputPort,
 ) : SendMessageInputPort {
 
-    override suspend fun execute(chatId: String, text: String): Result<ChatMessage> = runCatching {
-        val user = authOutputPort.getCurrentUser() ?: throw ProductError.NotLoggedIn
-        require(text.isNotBlank()) { "El mensaje no puede estar vacío" }
-        chatOutputPort.sendMessage(chatId, user.id, text)
+    override suspend fun execute(chatId: String, text: String): Result<Unit> = runCatching {
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) throw ChatError.EmptyMessage
+        val (userId, _) = chatAccess.require(chatId)
+        chatOutputPort.sendMessage(ChatMessage(chatId = chatId, senderId = userId, text = cleanText))
     }
 }

@@ -1,9 +1,9 @@
 package com.ulpgc.proyectopamn.domain.ports.input
 
-import com.ulpgc.proyectopamn.domain.model.Chat
+import com.ulpgc.proyectopamn.domain.model.UserChats
+import kotlinx.coroutines.flow.Flow
 
-/** Caso de uso: obtener las dos secciones de chats del usuario (comprador y vendedor). */
+/** Caso de uso: ver en tiempo real los chats del usuario (comprando y vendiendo). */
 interface GetUserChatsInputPort {
-    suspend fun getBuyerChats(): Result<List<Chat>>
-    suspend fun getSellerChats(): Result<List<Chat>>
+    fun execute(): Flow<UserChats>
 }
