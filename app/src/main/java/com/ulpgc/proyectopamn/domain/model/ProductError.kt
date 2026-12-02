@@ -8,6 +8,8 @@ package com.ulpgc.proyectopamn.domain.model
 sealed class ProductError : Exception() {
     data object EmptyTitle : ProductError()
     data object InvalidPrice : ProductError()
+    /** No tiene etiquetas o tiene demasiadas. */
+    data object InvalidTags : ProductError()
     data object NotLoggedIn : ProductError()
     data object NotFound : ProductError()
     /** Se intenta editar un producto de otro usuario. */

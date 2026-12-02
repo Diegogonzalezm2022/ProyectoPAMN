@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,9 +84,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.SelectableTag
 import com.ulpgc.proyectopamn.adapters.primary.ui.utils.rememberImageBitmapFromUri
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
+import com.ulpgc.proyectopamn.domain.model.ProductTag
+import com.ulpgc.proyectopamn.domain.model.ProductValidator
 import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -125,6 +130,7 @@ fun ProductEditorScreen(
         onTitleChange = viewModel::onTitleChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onPriceChange = viewModel::onPriceChange,
+        onTagClick = viewModel::onTagClick,
         onImagesChange = viewModel::onImagesChange,
         onSave = viewModel::onSave,
         onClose = onClose,
@@ -138,6 +144,7 @@ fun ProductEditorContent(
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
+    onTagClick: (ProductTag) -> Unit,
     onImagesChange: (List<String>) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
@@ -254,6 +261,8 @@ fun ProductEditorContent(
             singleLine = false,
             minLines = 4,
         )
+
+        TagSelector(selected = state.tags, onTagClick = onTagClick)
 
         // --- Sección de Gestión de Imágenes Ordenadas (Drag & Drop Simétrico) ---
         Text(
@@ -554,6 +563,35 @@ fun ProductEditorContent(
     }
 }
 
+/** Elegir de 1 a 3 etiquetas. Con 3 marcadas, las demás se desactivan (prevenir errores). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagSelector(selected: List<ProductTag>, onTagClick: (ProductTag) -> Unit) {
+    Column {
+        Text(
+            text = stringResource(R.string.editor_tags_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.editor_tags_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProductTag.entries.forEach { tag ->
+                SelectableTag(
+                    tag = tag,
+                    selected = tag in selected,
+                    onClick = { onTagClick(tag) },
+                    enabled = tag in selected || selected.size < ProductValidator.MAX_TAGS,
+                )
+            }
+        }
+    }
+}
+
 /**
  * Un campo del formulario: etiqueta siempre visible, pista debajo y,
  * si hay error, el error sustituye a la pista (en rojo y anunciado por TalkBack).
@@ -593,7 +631,7 @@ private fun ProductEditorNewPreview() {
     ProyectoPAMNTheme {
         ProductEditorContent(
             state = ProductEditorUiState(),
-            onTitleChange = {}, onDescriptionChange = {}, onPriceChange = {}, onImagesChange = {}, onSave = {}, onClose = {},
+            onTitleChange = {}, onDescriptionChange = {}, onPriceChange = {}, onTagClick = {}, onImagesChange = {}, onSave = {}, onClose = {},
         )
     }
 }
@@ -610,7 +648,7 @@ private fun ProductEditorErrorsPreview() {
                 titleErrorRes = R.string.editor_error_title,
                 priceErrorRes = R.string.editor_error_price,
             ),
-            onTitleChange = {}, onDescriptionChange = {}, onPriceChange = {}, onImagesChange = {}, onSave = {}, onClose = {},
+            onTitleChange = {}, onDescriptionChange = {}, onPriceChange = {}, onTagClick = {}, onImagesChange = {}, onSave = {}, onClose = {},
         )
     }
 }

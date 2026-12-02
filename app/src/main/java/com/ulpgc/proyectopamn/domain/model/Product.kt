@@ -18,6 +18,7 @@ data class Product(
     val sellerId: String = "",
     val sellerName: String = "",
     val images: List<String> = emptyList(),
+    val tags: List<ProductTag> = emptyList(),
     val status: ProductStatus = ProductStatus.AVAILABLE,
     val createdAt: Long = System.currentTimeMillis()
 ) {

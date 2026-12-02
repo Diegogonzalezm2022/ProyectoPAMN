@@ -1,6 +1,7 @@
 package com.ulpgc.proyectopamn.adapters.primary.ui.editor
 
 import androidx.annotation.StringRes
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 
 /**
  * Todo lo que necesita pintar el editor de producto.
@@ -14,6 +15,7 @@ data class ProductEditorUiState(
     val description: String = "",
     /** El precio tal cual lo escribe el usuario ("12,50"); se pasa a céntimos al guardar. */
     val priceText: String = "",
+    val tags: List<ProductTag> = emptyList(),
     /** Lista ordenada de imágenes del producto (la primera es la principal). */
     val images: List<String> = emptyList(),
     /** Error de cada campo. Solo se rellena cuando el usuario ya ha tocado ese campo. */
