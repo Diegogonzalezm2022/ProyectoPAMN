@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -46,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ProductCard
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.SelectableTag
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 
 /** Home con su ViewModel. Recarga cada vez que se abre la pestaña. */
@@ -63,6 +66,8 @@ fun HomeScreen(onProductClick: (Product) -> Unit) {
     HomeContent(
         state = viewModel.uiState,
         onQueryChange = viewModel::onQueryChange,
+        onTagClick = viewModel::onTagClick,
+        onClearTags = viewModel::onClearTags,
         onRetry = viewModel::loadProducts,
         onProductClick = onProductClick,
     )
@@ -73,6 +78,8 @@ fun HomeScreen(onProductClick: (Product) -> Unit) {
 fun HomeContent(
     state: HomeUiState,
     onQueryChange: (String) -> Unit,
+    onTagClick: (ProductTag) -> Unit,
+    onClearTags: () -> Unit,
     onRetry: () -> Unit,
     onProductClick: (Product) -> Unit,
 ) {
@@ -81,6 +88,7 @@ fun HomeContent(
         contentPadding = PaddingValues(bottom = 16.dp),
     ) {
         item { SearchField(query = state.query, onQueryChange = onQueryChange) }
+        item { TagFilters(state.selectedTags, onTagClick, onClearTags) }
 
         when {
             state.isLoading && state.sections.isEmpty() -> item { LoadingState() }
@@ -91,7 +99,7 @@ fun HomeContent(
                     message = stringResource(R.string.home_empty_message),
                 )
             }
-            state.isSearching -> searchResults(state.query, state.searchResults, onProductClick)
+            state.isSearching -> searchResults(state.searchResults, onProductClick)
             else -> state.sections.forEach { section ->
                 item(key = section.titleRes) { ProductStrip(section, onProductClick) }
             }
@@ -125,6 +133,28 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     )
 }
 
+/** Filtros por etiqueta, deslizables de lado. */
+@Composable
+private fun TagFilters(selected: Set<ProductTag>, onTagClick: (ProductTag) -> Unit, onClear: () -> Unit) {
+    Column {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(ProductTag.entries) { tag ->
+                SelectableTag(tag = tag, selected = tag in selected, onClick = { onTagClick(tag) })
+            }
+        }
+        // Deshacer fácil: quitar todos los filtros de un toque, sin buscarlos uno a uno.
+        if (selected.isNotEmpty()) {
+            TextButton(onClick = onClear, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(stringResource(R.string.home_clear_filters))
+            }
+        }
+    }
+}
+
 /** Una tira horizontal: título + productos que se deslizan de lado. */
 @Composable
 private fun ProductStrip(section: HomeSection, onProductClick: (Product) -> Unit) {
@@ -153,14 +183,13 @@ private fun ProductStrip(section: HomeSection, onProductClick: (Product) -> Unit
 
 /** Resultados de búsqueda en dos columnas (cuadrícula hecha con filas de 2). */
 private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
-    query: String,
     results: List<Product>,
     onProductClick: (Product) -> Unit,
 ) {
     item {
         // liveRegion: TalkBack anuncia "3 resultados" mientras escribes, sin tener que buscarlo.
         Text(
-            text = if (results.isEmpty()) stringResource(R.string.home_search_empty, query.trim())
+            text = if (results.isEmpty()) stringResource(R.string.home_search_empty)
             else pluralStringResource(R.plurals.home_search_count, results.size, results.size),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
@@ -255,6 +284,8 @@ private fun HomeStripsPreview() {
                 ),
             ),
             onQueryChange = {},
+            onTagClick = {},
+            onClearTags = {},
             onRetry = {},
             onProductClick = {},
         )
@@ -273,6 +304,8 @@ private fun HomeSearchPreview() {
                 searchResults = previewProducts.take(1),
             ),
             onQueryChange = {},
+            onTagClick = {},
+            onClearTags = {},
             onRetry = {},
             onProductClick = {},
         )

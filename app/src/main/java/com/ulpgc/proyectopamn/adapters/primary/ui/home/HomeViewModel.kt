@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductError
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.domain.ports.input.GetHomeProductsInputPort
 import kotlinx.coroutines.launch
 import java.text.Normalizer
@@ -35,7 +36,7 @@ class HomeViewModel(
                     uiState = uiState.copy(
                         isLoading = false,
                         sections = buildSections(products),
-                        searchResults = search(uiState.query),
+                        searchResults = search(uiState.query, uiState.selectedTags),
                     )
                 },
                 onFailure = { error ->
@@ -50,7 +51,19 @@ class HomeViewModel(
     }
 
     fun onQueryChange(query: String) {
-        uiState = uiState.copy(query = query, searchResults = search(query))
+        uiState = uiState.copy(query = query, searchResults = search(query, uiState.selectedTags))
+    }
+
+    /** Marca o desmarca un filtro. */
+    fun onTagClick(tag: ProductTag) {
+        val tags = uiState.selectedTags
+        showTags(if (tag in tags) tags - tag else tags + tag)
+    }
+
+    fun onClearTags() = showTags(emptySet())
+
+    private fun showTags(tags: Set<ProductTag>) {
+        uiState = uiState.copy(selectedTags = tags, searchResults = search(uiState.query, tags))
     }
 
     /** Las tiras solo aparecen si tienen algo: una tira vacía no aporta nada. */
@@ -65,10 +78,12 @@ class HomeViewModel(
     ).filter { it.products.isNotEmpty() }
 
     // "bici" encuentra "Bicicleta" y "camara" encuentra "Cámara": sin mayúsculas ni tildes.
-    private fun search(query: String): List<Product> {
+    // Texto y filtros se suman: el producto tiene que cumplir los dos.
+    private fun search(query: String, tags: Set<ProductTag>): List<Product> {
         val words = query.normalized().split(" ").filter { it.isNotBlank() }
-        if (words.isEmpty()) return emptyList()
+        if (words.isEmpty() && tags.isEmpty()) return emptyList()
         return allProducts.filter { product ->
+            if (tags.isNotEmpty() && product.tags.none { it in tags }) return@filter false
             val text = "${product.title} ${product.description}".normalized()
             words.all { it in text }
         }
