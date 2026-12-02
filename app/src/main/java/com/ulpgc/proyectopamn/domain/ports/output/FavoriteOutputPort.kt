@@ -11,5 +11,6 @@ interface FavoriteOutputPort {
     suspend fun isFavorite(userId: String, productId: String): Boolean
     suspend fun add(userId: String, productId: String)
     suspend fun remove(userId: String, productId: String)
+    /** Ids de los productos, del añadido más reciente al más antiguo. */
     suspend fun getFavorites(userId: String): List<String>
 }

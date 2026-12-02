@@ -19,5 +19,5 @@ class InMemoryFavoriteRepository : FavoriteOutputPort {
     }
 
     override suspend fun getFavorites(userId: String): List<String> =
-        favoritesByUser[userId]?.toList() ?: emptyList()
+        favoritesByUser[userId]?.toList().orEmpty().asReversed()
 }

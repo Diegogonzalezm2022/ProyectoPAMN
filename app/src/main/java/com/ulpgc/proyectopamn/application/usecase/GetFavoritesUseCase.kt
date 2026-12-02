@@ -21,8 +21,6 @@ class GetFavoritesUseCase(
             ?: throw ProductError.NotLoggedIn
 
         val favoriteIds = favoriteOutputPort.getFavorites(user.id)
-        favoriteIds.mapNotNull { productId ->
-            productOutputPort.findById(productId)
-        }
+        productOutputPort.findByIds(favoriteIds)
     }
 }

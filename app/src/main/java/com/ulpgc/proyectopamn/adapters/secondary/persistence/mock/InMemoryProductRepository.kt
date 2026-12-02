@@ -21,6 +21,8 @@ class InMemoryProductRepository : ProductOutputPort {
 
     override suspend fun findById(id: String): Product? = products[id]
 
+    override suspend fun findByIds(ids: List<String>): List<Product> = ids.mapNotNull { products[it] }
+
     override suspend fun findBySeller(sellerId: String): List<Product> =
         products.values.filter { it.sellerId == sellerId }
 

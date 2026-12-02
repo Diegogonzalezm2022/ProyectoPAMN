@@ -8,7 +8,7 @@ import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
  *
  * ```
  * users/{userId}/favorites/{productId}
- *   createdAt: 1764331200000   (para ordenar la pantalla de Favoritos, más adelante)
+ *   createdAt: 1764331200000   (para ordenar la pantalla de Favoritos)
  * ```
  *
  * El id del documento **es** el id del producto: así saber si es favorito es leer un
@@ -32,17 +32,14 @@ class FirestoreFavoriteAdapter(
         favorite(userId, productId).delete().awaitTask()
     }
 
-    override suspend fun getFavorites(userId: String): List<String> = try {
-        firestore.collection(USERS)
-            .document(userId)
-            .collection(FAVORITES)
-            .get()
-            .awaitTask()
+    // Se ordena en el móvil y no con `orderBy`: así no se pierden los que no tengan fecha.
+    override suspend fun getFavorites(userId: String): List<String> =
+        firestore.collection(USERS).document(userId).collection(FAVORITES)
+            .get().awaitTask()
+            .requireReliable()
             .documents
+            .sortedByDescending { it.getLong(CREATED_AT) ?: 0L }
             .map { it.id }
-    } catch (_: Exception) {
-        emptyList()
-    }
 
     private companion object {
         const val USERS = "users"
