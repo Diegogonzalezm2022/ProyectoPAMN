@@ -33,16 +33,32 @@
     <!-- Comunes a varias pantallas -->
     <string name="price_free">Gratis</string>
     <string name="retry">Reintentar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="undo">Deshacer</string>
+    <string name="app_loading">Cargando</string>
+
+    <!-- Etiquetas de producto -->
+    <string name="tag_electronics">Electrónica</string>
+    <string name="tag_fashion">Moda</string>
+    <string name="tag_home">Hogar</string>
+    <string name="tag_sports">Deporte</string>
+    <string name="tag_books">Libros</string>
+    <string name="tag_vehicles">Vehículos</string>
+    <string name="tag_toys">Juegos y juguetes</string>
+    <string name="tag_music">Música</string>
+    <string name="tag_collectibles">Coleccionismo</string>
+    <string name="tag_other">Otros</string>
 
     <!-- Home -->
     <string name="home_search_label">Buscar productos</string>
     <string name="home_search_clear">Borrar búsqueda</string>
     <string name="home_section_newest">Novedades</string>
     <string name="home_section_cheap">Por menos de 10 €</string>
+    <string name="home_clear_filters">Quitar filtros</string>
     <string name="home_loading">Cargando productos</string>
     <string name="home_empty_title">Todavía no hay productos de otros usuarios</string>
     <string name="home_empty_message">Cuando alguien publique algo, aparecerá aquí.</string>
-    <string name="home_search_empty">No hay productos que coincidan con «%1$s». Prueba con otra palabra.</string>
+    <string name="home_search_empty">No hay productos que coincidan. Prueba con otra palabra o quita algún filtro.</string>
     <plurals name="home_search_count">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>
@@ -60,7 +76,16 @@
     <string name="detail_description_title">Descripción</string>
     <string name="detail_no_description">El vendedor no ha añadido descripción.</string>
     <string name="detail_chat">Chatear con el vendedor</string>
-    <string name="detail_chat_soon">El chat estará disponible muy pronto.</string>
+    <string name="detail_chat_opening">Abriendo el chat…</string>
+    <string name="detail_chat_error">No se ha podido abrir el chat. Comprueba tu conexión y vuelve a intentarlo.</string>
+
+    <!-- Favoritos -->
+    <string name="favorites_title">Favoritos</string>
+    <string name="favorites_loading">Cargando tus favoritos</string>
+    <string name="favorites_empty_title">Aún no tienes productos favoritos</string>
+    <string name="favorites_empty_message">Explora los productos y pulsa el corazón para guardarlos aquí.</string>
+    <string name="favorites_remove">Quitar %1$s de favoritos</string>
+    <string name="favorites_removed">Quitado de favoritos</string>
 
     <!-- Mis productos -->
     <plurals name="my_products_photo_count">
@@ -103,6 +128,8 @@
     <string name="editor_discard_message">Si sales ahora, se perderá lo que has escrito.</string>
     <string name="editor_discard_confirm">Descartar</string>
     <string name="editor_discard_dismiss">Seguir editando</string>
+    <string name="editor_tags_title">Etiquetas</string>
+    <string name="editor_tags_hint">Obligatorio. Elige entre 1 y 3 para que te encuentren.</string>
     <string name="editor_images_title">Fotos del producto</string>
     <string name="editor_images_hint">La primera foto es la portada. Mantén pulsada una foto y arrástrala para cambiar el orden.</string>
     <string name="editor_images_gallery">Galería</string>
@@ -115,6 +142,48 @@
 
     <!-- Chats -->
     <string name="chats_title">Chats</string>
-    <string name="chats_empty_title">Aún no tienes conversaciones</string>
-    <string name="chats_empty_message">Cuando escribas a un vendedor o alguien se interese por tus productos, las conversaciones aparecerán aquí.</string>
+    <string name="chats_loading">Cargando tus chats</string>
+    <string name="chats_error">No se han podido cargar tus chats. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="chats_tab_buying">Comprando (%1$d)</string>
+    <string name="chats_tab_selling">Vendiendo (%1$d)</string>
+    <string name="chats_empty_buying_title">No tienes conversaciones como comprador</string>
+    <string name="chats_empty_buying_message">Pulsa «Chatear con el vendedor» en un producto que te interese.</string>
+    <string name="chats_empty_selling_title">No tienes conversaciones como vendedor</string>
+    <string name="chats_empty_selling_message">Cuando alguien se interese por tus productos, sus mensajes aparecerán aquí.</string>
+    <string name="chats_last_photo">Foto</string>
+    <string name="chats_last_offer">Oferta de precio</string>
+
+    <!-- Conversación -->
+    <string name="chat_loading">Cargando mensajes</string>
+    <string name="chat_unknown_user">Usuario</string>
+    <string name="chat_me">Tú</string>
+    <string name="chat_empty_title">Aún no hay mensajes</string>
+    <string name="chat_empty_message">Escribe el primero para empezar la conversación.</string>
+    <string name="chat_input_label">Mensaje</string>
+    <string name="chat_send">Enviar mensaje</string>
+    <string name="chat_sending">Enviando…</string>
+    <string name="chat_message_description">%1$s: %2$s. %3$s</string>
+    <string name="chat_photo">Foto</string>
+    <string name="chat_photo_uploading">Enviando la foto…</string>
+    <string name="chat_photo_dialog_title">¿Enviar esta foto?</string>
+    <string name="chat_photo_dialog_send">Enviar</string>
+    <string name="chat_photo_chosen">Foto elegida</string>
+    <string name="chat_offer_make">Hacer oferta</string>
+    <string name="chat_offer_title">Oferta: %1$s</string>
+    <string name="chat_offer_pending">Pendiente de respuesta</string>
+    <string name="chat_offer_accepted">Aceptada</string>
+    <string name="chat_offer_rejected">Rechazada</string>
+    <string name="chat_offer_replaced">Sustituida por otra oferta</string>
+    <string name="chat_offer_accept">Aceptar</string>
+    <string name="chat_offer_reject">Rechazar</string>
+    <string name="chat_offer_accept_title">¿Aceptar la oferta de %1$s?</string>
+    <string name="chat_offer_reject_title">¿Rechazar la oferta de %1$s?</string>
+    <string name="chat_offer_answer_message">No podrás cambiar tu respuesta.</string>
+    <string name="chat_offer_dialog_title">Hacer una oferta</string>
+    <string name="chat_offer_dialog_hint">Precio que propones al comprador, por ejemplo 12,50.</string>
+    <string name="chat_offer_dialog_send">Enviar oferta</string>
+    <string name="chat_error_load">No se han podido cargar los mensajes. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="chat_error_send">No se ha podido completar. Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="chat_error_not_participant">No participas en esta conversación.</string>
+    <string name="chat_error_offer_closed">Esta oferta ya no está disponible.</string>
 </resources>

@@ -15,11 +15,17 @@ import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebaseAuthAd
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreChatAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreFavoriteAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreProductAdapter
+import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreUserProfileAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryAuthGateway
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryChatRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryFavoriteRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryProductRepository
+import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryUserProfileRepository
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
+import com.ulpgc.proyectopamn.application.usecase.AnswerOfferUseCase
+import com.ulpgc.proyectopamn.application.usecase.ChatAccess
+import com.ulpgc.proyectopamn.application.usecase.SendOfferUseCase
+import com.ulpgc.proyectopamn.application.usecase.SendPhotoUseCase
 import com.ulpgc.proyectopamn.application.usecase.CheckFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.CreateProductUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetChatMessagesUseCase
@@ -35,6 +41,9 @@ import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.SendOfferInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.SendPhotoInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.CreateProductInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
@@ -50,6 +59,7 @@ import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
+import com.ulpgc.proyectopamn.domain.ports.output.UserProfileOutputPort
 
 /**
  * Punto de Ensamblado / Contenedor de Dependencias (Composition Root)
@@ -79,7 +89,7 @@ object AppDependencyContainer {
      * Una sola instancia para toda la app, compartida por todos los casos de uso
      * que necesitan saber quién tiene la sesión iniciada.
      */
-    fun getAuthOutputPort(context: Context, useMock: Boolean = false): AuthOutputPort =
+    private fun getAuthOutputPort(context: Context, useMock: Boolean): AuthOutputPort =
         authOutputPortInstance ?: if (useMock) {
             InMemoryAuthGateway()
         } else {
@@ -145,31 +155,75 @@ object AppDependencyContainer {
             chatOutputPortInstance = it
         }
 
+    private var userProfileOutputPortInstance: UserProfileOutputPort? = null
+
+    /** Puerto de salida para leer el perfil (nombre y foto) de otra persona. */
+    private fun getUserProfileOutputPort(useMock: Boolean): UserProfileOutputPort =
+        userProfileOutputPortInstance ?: if (useMock) {
+            InMemoryUserProfileRepository()
+        } else {
+            FirestoreUserProfileAdapter()
+        }.also {
+            userProfileOutputPortInstance = it
+        }
+
+    /** Comprobación común: solo el comprador y el vendedor entran en un chat. */
+    private fun getChatAccess(context: Context, useMock: Boolean): ChatAccess =
+        ChatAccess(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+
+    /** Caso de uso "abrir el chat de un producto". */
     fun getGetOrCreateChatInputPort(context: Context, useMock: Boolean = false): GetOrCreateChatInputPort =
         GetOrCreateChatUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
 
+    /** Caso de uso "ver mis chats". */
     fun getGetUserChatsInputPort(context: Context, useMock: Boolean = false): GetUserChatsInputPort =
-        GetUserChatsUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+        GetUserChatsUseCase(
+            getAuthOutputPort(context, useMock),
+            getChatOutputPort(useMock),
+            getUserProfileOutputPort(useMock),
+        )
 
+    /** Caso de uso "ver una conversación". */
     fun getGetChatMessagesInputPort(context: Context, useMock: Boolean = false): GetChatMessagesInputPort =
-        GetChatMessagesUseCase(getChatOutputPort(useMock))
+        GetChatMessagesUseCase(
+            getChatAccess(context, useMock),
+            getChatOutputPort(useMock),
+            getUserProfileOutputPort(useMock),
+        )
 
+    /** Caso de uso "enviar texto". */
     fun getSendMessageInputPort(context: Context, useMock: Boolean = false): SendMessageInputPort =
-        SendMessageUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+        SendMessageUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
 
+    /** Caso de uso "enviar foto". */
+    fun getSendPhotoInputPort(context: Context, useMock: Boolean = false): SendPhotoInputPort =
+        SendPhotoUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
+
+    /** Caso de uso "hacer una oferta". */
+    fun getSendOfferInputPort(context: Context, useMock: Boolean = false): SendOfferInputPort =
+        SendOfferUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
+
+    /** Caso de uso "aceptar o rechazar una oferta". */
+    fun getAnswerOfferInputPort(context: Context, useMock: Boolean = false): AnswerOfferInputPort =
+        AnswerOfferUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
+
+    /** Fábrica para ChatsViewModel. */
     fun getChatsViewModelFactory(context: Context) = viewModelFactory {
         initializer {
             ChatsViewModel(getGetUserChatsInputPort(context))
         }
     }
 
+    /** Fábrica para la conversación: el ViewModel nace sabiendo de qué chat es. */
     fun getChatConversationViewModelFactory(context: Context, chatId: String) = viewModelFactory {
         initializer {
             ChatConversationViewModel(
                 chatId = chatId,
-                authOutputPort = getAuthOutputPort(context, false),
                 getChatMessages = getGetChatMessagesInputPort(context),
                 sendMessage = getSendMessageInputPort(context),
+                sendPhoto = getSendPhotoInputPort(context),
+                sendOffer = getSendOfferInputPort(context),
+                answerOffer = getAnswerOfferInputPort(context),
             )
         }
     }
@@ -201,12 +255,13 @@ object AppDependencyContainer {
     }
 
     /** Fábrica para el detalle: el ViewModel nace sabiendo de qué producto es. */
-    fun getProductDetailViewModelFactory(context: Context, productId: String) = viewModelFactory {
+    fun getProductDetailViewModelFactory(context: Context, product: Product) = viewModelFactory {
         initializer {
             ProductDetailViewModel(
-                productId = productId,
+                product = product,
                 checkFavorite = getCheckFavoriteInputPort(context),
                 setFavorite = getSetFavoriteInputPort(context),
+                openChat = getGetOrCreateChatInputPort(context),
             )
         }
     }

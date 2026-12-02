@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,7 +16,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatConversationScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
@@ -77,7 +83,8 @@ fun MainRootScreen() {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            val description = stringResource(R.string.app_loading)
+            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = description })
         }
     } else if (currentUser == null) {
         AuthScreen(
@@ -116,23 +123,18 @@ fun ProyectoPAMNApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val onContactSeller: (Product) -> Unit = { product ->
-        scope.launch {
-            val chatResult = AppDependencyContainer.getGetOrCreateChatInputPort(context).execute(
-                productId = product.id,
-                productTitle = product.title,
-                productImage = product.mainImage,
-                sellerId = product.sellerId
-            )
-            chatResult.onSuccess { chat ->
-                detailProduct = null
-                activeChatId = chat.id
-                currentDestination = AppDestinations.CHATS
-            }
-        }
+    // Ir a la conversación desde el detalle de un producto.
+    val openChat: (String) -> Unit = { chatId ->
+        detailProduct = null
+        activeChatId = chatId
+        currentDestination = AppDestinations.CHATS
     }
+    // La conversación es la única pantalla sin footer.
+    val isInConversation = currentDestination == AppDestinations.CHATS && activeChatId != null
 
     NavigationSuiteScaffold(
+        layoutType = if (isInConversation) NavigationSuiteType.None
+        else NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo()),
         navigationSuiteItems = {
             AppDestinations.entries.forEach {
                 item(
@@ -162,6 +164,8 @@ fun ProyectoPAMNApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    // Avisa de que este hueco ya está puesto: si no, el teclado lo sumaría otra vez.
+                    .consumeWindowInsets(innerPadding)
             ) {
                 when (currentDestination) {
                     AppDestinations.HOME -> {
@@ -174,7 +178,7 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
-                                onContactSellerClick = onContactSeller,
+                                onChatOpened = openChat,
                             )
                         }
                     }
@@ -184,10 +188,11 @@ fun ProyectoPAMNApp(
                             ProductDetailScreen(
                                 product = product,
                                 onBack = { detailProduct = null },
-                                onContactSellerClick = onContactSeller,
+                                onChatOpened = openChat,
                             )
                         } else {
                             FavoritesScreen(
+                                userId = currentUser.id,
                                 onProductClick = { p -> detailProduct = p }
                             )
                         }
@@ -196,11 +201,13 @@ fun ProyectoPAMNApp(
                         val chatId = activeChatId
                         if (chatId != null) {
                             ChatConversationScreen(
+                                userId = currentUser.id,
                                 chatId = chatId,
                                 onBack = { activeChatId = null }
                             )
                         } else {
                             ChatsScreen(
+                                userId = currentUser.id,
                                 onChatClick = { chat -> activeChatId = chat.id }
                             )
                         }
@@ -239,6 +246,10 @@ fun ProyectoPAMNApp(
     }
 }
 
+/**
+ * Petición de abrir el editor: con un producto (editar) o sin él (crear).
+ * La `key` es distinta cada vez para que el editor estrene ViewModel en cada apertura.
+ */
 private data class EditorRequest(
     val product: Product?,
     val key: String = "editor_${System.nanoTime()}",

@@ -46,9 +46,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ProductImage
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.TagList
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.formatPrice
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductStatus
+import com.ulpgc.proyectopamn.domain.model.ProductTag
 import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 import java.text.DateFormat
 import java.util.Date
@@ -63,23 +65,29 @@ import java.util.Date
 fun ProductDetailScreen(
     product: Product,
     onBack: () -> Unit,
-    onContactSellerClick: (Product) -> Unit = {},
+    onChatOpened: (chatId: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Un ViewModel por producto (la key): abrir otro producto no reutiliza el estado del anterior.
     val viewModel: ProductDetailViewModel = viewModel(
         key = "detail_${product.id}",
-        factory = AppDependencyContainer.getProductDetailViewModelFactory(context, product.id),
+        factory = AppDependencyContainer.getProductDetailViewModelFactory(context, product),
     )
     LaunchedEffect(product.id) {
         viewModel.loadFavorite()
+    }
+    LaunchedEffect(viewModel.uiState.openedChatId) {
+        viewModel.uiState.openedChatId?.let { chatId ->
+            viewModel.onChatOpened()
+            onChatOpened(chatId)
+        }
     }
     ProductDetailContent(
         product = product,
         state = viewModel.uiState,
         onBack = onBack,
         onFavoriteClick = viewModel::onFavoriteClick,
-        onContactSellerClick = onContactSellerClick,
+        onChatClick = viewModel::onChatClick,
     )
 }
 
@@ -90,7 +98,7 @@ fun ProductDetailContent(
     state: ProductDetailUiState,
     onBack: () -> Unit,
     onFavoriteClick: () -> Unit,
-    onContactSellerClick: (Product) -> Unit = {},
+    onChatClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // El botón "atrás" del sistema hace lo mismo que la flecha: navegación predecible.
@@ -171,6 +179,7 @@ fun ProductDetailContent(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
+            if (product.tags.isNotEmpty()) TagList(product.tags)
             if (product.createdAt > 0) {
                 val date = DateFormat.getDateInstance(DateFormat.LONG).format(Date(product.createdAt))
                 Text(
@@ -193,13 +202,13 @@ fun ProductDetailContent(
 
             Spacer(modifier = Modifier.height(8.dp))
             Button(
-                onClick = { onContactSellerClick(product) },
-                enabled = true,
+                onClick = onChatClick,
+                enabled = !state.isOpeningChat,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
-                Text("Contactar al vendedor")
+                Text(stringResource(if (state.isOpeningChat) R.string.detail_chat_opening else R.string.detail_chat))
             }
         }
     }
@@ -267,10 +276,12 @@ private fun ProductDetailPreview() {
                 description = "Talla M, 21 velocidades. Frenos revisados hace un mes.",
                 priceInCents = 12000,
                 images = listOf("a", "b"),
+                tags = listOf(ProductTag.SPORTS),
             ),
             state = ProductDetailUiState(isFavorite = true, isFavoriteLoading = false),
             onBack = {},
             onFavoriteClick = {},
+            onChatClick = {},
         )
     }
 }

@@ -6,15 +6,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.GetOrCreateChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SetFavoriteInputPort
 import kotlinx.coroutines.launch
 
-/** Estado del detalle de un producto: de momento, solo si es favorito. */
+/** Estado del detalle de un producto: si es favorito y la apertura del chat. */
 class ProductDetailViewModel(
-    private val productId: String,
+    private val product: Product,
     private val checkFavorite: CheckFavoriteInputPort,
     private val setFavorite: SetFavoriteInputPort,
+    private val openChat: GetOrCreateChatInputPort,
 ) : ViewModel() {
 
     var uiState by mutableStateOf(ProductDetailUiState())
@@ -25,7 +28,7 @@ class ProductDetailViewModel(
     /** Se llama al abrir la pantalla (como en el Home, para no enseñar datos de otra sesión). */
     fun loadFavorite() {
         viewModelScope.launch {
-            checkFavorite.execute(productId).fold(
+            checkFavorite.execute(product.id).fold(
                 onSuccess = { uiState = uiState.copy(isFavorite = it, isFavoriteLoading = false) },
                 // Si no se puede saber, se deja pulsar igualmente (empieza sin marcar).
                 onFailure = { uiState = uiState.copy(isFavoriteLoading = false) },
@@ -41,10 +44,27 @@ class ProductDetailViewModel(
         uiState = uiState.copy(isFavorite = wanted, errorRes = null)
         isSaving = true
         viewModelScope.launch {
-            setFavorite.execute(productId, wanted).onFailure {
+            setFavorite.execute(product.id, wanted).onFailure {
                 uiState = uiState.copy(isFavorite = !wanted, errorRes = R.string.detail_favorite_error)
             }
             isSaving = false
         }
+    }
+
+    /** Abre (o crea) el chat. Mientras tanto el botón está bloqueado, para no pulsarlo dos veces. */
+    fun onChatClick() {
+        if (uiState.isOpeningChat) return
+        uiState = uiState.copy(isOpeningChat = true, errorRes = null)
+        viewModelScope.launch {
+            uiState = openChat.execute(product).fold(
+                onSuccess = { uiState.copy(isOpeningChat = false, openedChatId = it.id) },
+                onFailure = { uiState.copy(isOpeningChat = false, errorRes = R.string.detail_chat_error) },
+            )
+        }
+    }
+
+    /** La pantalla ya ha ido al chat: si se vuelve al detalle, no tiene que abrirse otra vez solo. */
+    fun onChatOpened() {
+        uiState = uiState.copy(openedChatId = null)
     }
 }
