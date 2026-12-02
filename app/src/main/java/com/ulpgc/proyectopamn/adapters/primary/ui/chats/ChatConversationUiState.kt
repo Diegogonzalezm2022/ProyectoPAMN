@@ -1,15 +1,21 @@
 package com.ulpgc.proyectopamn.adapters.primary.ui.chats
 
-import com.ulpgc.proyectopamn.domain.model.Chat
-import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import androidx.annotation.StringRes
+import com.ulpgc.proyectopamn.domain.model.Conversation
 
-/** Estado de la pantalla de conversación individual. */
+/**
+ * Estado de la pantalla de conversación individual.
+ *
+ * @param isBusy se está subiendo una foto, enviando una oferta o contestándola.
+ * @param loadErrorRes no se ha podido cargar la conversación.
+ * @param actionErrorRes ha fallado algo que ha hecho el usuario (enviar, contestar...).
+ */
 data class ChatConversationUiState(
     val isLoading: Boolean = true,
-    val chat: Chat? = null,
-    val currentUserId: String = "",
-    val messages: List<ChatMessage> = emptyList(),
+    val conversation: Conversation? = null,
     val messageText: String = "",
-    val isSending: Boolean = false,
-    val errorRes: Int? = null,
+    val isSendingPhoto: Boolean = false,
+    val isBusy: Boolean = false,
+    @StringRes val loadErrorRes: Int? = null,
+    @StringRes val actionErrorRes: Int? = null,
 )
