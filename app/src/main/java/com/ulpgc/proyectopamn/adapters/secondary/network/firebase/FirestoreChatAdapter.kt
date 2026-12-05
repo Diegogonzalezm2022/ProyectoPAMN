@@ -95,6 +95,7 @@ class FirestoreChatAdapter(
                     "lastMessage" to saved.text,
                     "lastMessageType" to saved.type.name,
                     "lastMessageTimestamp" to saved.timestamp,
+                    "lastSenderId" to saved.senderId,
                 ),
             )
             .commit()
@@ -146,6 +147,7 @@ class FirestoreChatAdapter(
         "lastMessage" to lastMessage,
         "lastMessageType" to lastMessageType.name,
         "lastMessageTimestamp" to lastMessageTimestamp,
+        "lastSenderId" to lastSenderId,
     )
 
     private fun DocumentSnapshot.toChat(): Chat? {
@@ -160,6 +162,7 @@ class FirestoreChatAdapter(
             lastMessage = getString("lastMessage") ?: "",
             lastMessageType = MessageType.entries.find { it.name == getString("lastMessageType") } ?: MessageType.TEXT,
             lastMessageTimestamp = getLong("lastMessageTimestamp") ?: 0L,
+            lastSenderId = getString("lastSenderId") ?: "",
         )
     }
 

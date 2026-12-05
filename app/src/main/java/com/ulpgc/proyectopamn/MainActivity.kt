@@ -43,6 +43,7 @@ import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.user.UserProfileScreen
+import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.GlobalChatNotificationListener
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -76,6 +77,15 @@ fun MainRootScreen() {
         val user = authInputPort.getCurrentUser()
         currentUser = user
         isLoading = false
+    }
+
+    LaunchedEffect(currentUser) {
+        val user = currentUser
+        if (user != null) {
+            GlobalChatNotificationListener.startListening(context, user.id)
+        } else {
+            GlobalChatNotificationListener.stopListening()
+        }
     }
 
     if (isLoading) {
