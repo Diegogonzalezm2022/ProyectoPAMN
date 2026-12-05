@@ -1,13 +1,11 @@
 package com.ulpgc.proyectopamn.adapters.primary.ui.chats
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
-import com.ulpgc.proyectopamn.adapters.primary.ui.utils.NotificationHelper
 import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
@@ -32,28 +30,15 @@ class ChatConversationViewModel(
     var uiState by mutableStateOf(ChatConversationUiState())
         private set
 
-    /** Escucha los mensajes en tiempo real y notifica si se recibe un mensaje de otro usuario. */
-    suspend fun observeMessages(context: Context) = coroutineScope {
+    /** Escucha los mensajes en tiempo real. */
+    suspend fun observeMessages() = coroutineScope {
         uiState = uiState.copy(isLoading = uiState.conversation == null, loadErrorRes = null)
         val timeout = launch {
             delay(LOADING_TIMEOUT_MS)
             if (uiState.isLoading) showLoadError()
         }
         try {
-            var previousMessageCount = -1
             getChatMessages.execute(chatId).collect { conversation ->
-                val currentUserId = conversation.currentUserId
-                val newMessages = conversation.messages
-
-                if (previousMessageCount != -1 && newMessages.size > previousMessageCount) {
-                    val lastMessage = newMessages.last()
-                    if (lastMessage.senderId != currentUserId) {
-                        val productTitle = conversation.chat.productTitle
-                        NotificationHelper.showMessageNotification(context, productTitle, lastMessage.text, chatId)
-                    }
-                }
-                previousMessageCount = newMessages.size
-
                 uiState = uiState.copy(isLoading = false, conversation = conversation, loadErrorRes = null)
             }
         } catch (e: CancellationException) {
@@ -75,7 +60,6 @@ class ChatConversationViewModel(
         uiState = uiState.copy(messageText = "", actionErrorRes = null)
         viewModelScope.launch {
             sendMessage.execute(chatId, text).onFailure { error ->
-                // Si falla, lo escrito vuelve al campo: no se pierde nada.
                 val restored = listOf(text, uiState.messageText).filter { it.isNotBlank() }.joinToString("\n")
                 uiState = uiState.copy(messageText = restored, actionErrorRes = error.toMessageRes())
             }
@@ -93,7 +77,6 @@ class ChatConversationViewModel(
     fun onAnswerOffer(messageId: String, accept: Boolean) =
         runAction { answerOffer.execute(chatId, messageId, accept) }
 
-    /** Una acción cada vez: los botones se bloquean mientras dura, para no repetirla sin querer. */
     private fun runAction(action: suspend () -> Result<Unit>) {
         if (uiState.isBusy) return
         uiState = uiState.copy(isBusy = true, actionErrorRes = null)

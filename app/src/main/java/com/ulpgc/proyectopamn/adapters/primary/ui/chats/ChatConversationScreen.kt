@@ -83,7 +83,7 @@ fun ChatConversationScreen(
     )
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(userId, chatId, attempt) {
-        viewModel.observeMessages(context)
+        viewModel.observeMessages()
     }
 
     ChatConversationContent(
