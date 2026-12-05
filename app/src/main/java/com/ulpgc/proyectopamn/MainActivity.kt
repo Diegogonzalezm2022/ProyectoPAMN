@@ -88,7 +88,7 @@ fun MainRootScreen() {
                     com.google.firebase.firestore.FirebaseFirestore.getInstance()
                         .collection("users")
                         .document(user.id)
-                        .update("fcmToken", task.result)
+                        .set(mapOf("fcmToken" to task.result), com.google.firebase.firestore.SetOptions.merge())
                 }
             }
         } else {
