@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.EmptyScreen
@@ -83,7 +84,12 @@ fun ChatConversationScreen(
     )
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(userId, chatId, attempt) {
-        viewModel.observeMessages(context)
+        viewModel.observeMessages()
+    }
+    // Solo cuenta como "visible" mientras la app está delante: si se va a segundo plano, vuelven los avisos.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenVisible()
+        onPauseOrDispose { viewModel.onScreenHidden() }
     }
 
     ChatConversationContent(
