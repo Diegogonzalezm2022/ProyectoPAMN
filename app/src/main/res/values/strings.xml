@@ -186,4 +186,14 @@
     <string name="chat_error_send">No se ha podido completar. Comprueba tu conexión y vuelve a intentarlo.</string>
     <string name="chat_error_not_participant">No participas en esta conversación.</string>
     <string name="chat_error_offer_closed">Esta oferta ya no está disponible.</string>
+
+    <!-- Notificaciones de mensajes -->
+    <string name="notification_channel_name">Mensajes del chat</string>
+    <string name="notification_channel_description">Avisos cuando alguien te escribe sobre un producto</string>
+    <string name="notification_photo">📷 Te ha enviado una foto</string>
+    <string name="notification_offer">Te ha hecho una oferta de %1$s</string>
+    <string name="notification_permission_title">¿Activar las notificaciones?</string>
+    <string name="notification_permission_message">Así te avisaremos cuando alguien te escriba o te haga una oferta, aunque tengas la app cerrada. Puedes cambiarlo cuando quieras en los ajustes del móvil.</string>
+    <string name="notification_permission_accept">Activar</string>
+    <string name="notification_permission_later">Ahora no</string>
 </resources>
