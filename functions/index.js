@@ -1,15 +1,20 @@
 const functions = require("firebase-functions/v1");
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 
-admin.initializeApp();
+initializeApp();
 
 /**
- * Cloud Function (v1) que se dispara automáticamente en la nube cuando llega
- * un nuevo mensaje a la subcolección: chats/{chatId}/messages/{messageId}
+ * Cloud Function que se dispara al crear un nuevo mensaje en chats/{chatId}/messages/{messageId}
+ * Envía un mensaje FCM de tipo 'data-only' para evitar duplicidades y procesarlo de forma limpia.
  */
-exports.sendChatNotification = functions.firestore
-  .document("chats/{chatId}/messages/{messageId}")
+exports.sendChatNotification = functions
+  .region("europe-west1")
+  .firestore.document("chats/{chatId}/messages/{messageId}")
   .onCreate(async (snapshot, context) => {
+    console.log("=== sendChatNotification activado para mensaje ID:", context.params.messageId);
+
     const messageData = snapshot.data();
     if (!messageData) return null;
 
@@ -18,7 +23,7 @@ exports.sendChatNotification = functions.firestore
     const messageText = messageData.text || "Nuevo mensaje recibido";
 
     try {
-      const db = admin.firestore();
+      const db = getFirestore();
       const chatDoc = await db.collection("chats").doc(chatId).get();
       if (!chatDoc.exists) return null;
 
@@ -27,23 +32,19 @@ exports.sendChatNotification = functions.firestore
       const sellerId = chatData.sellerId;
       const buyerId = chatData.buyerId;
 
-      const recipientId = senderId === buyerId ? sellerId : buyerId;
+      const recipientId = (senderId === buyerId) ? sellerId : buyerId;
 
       const userDoc = await db.collection("users").doc(recipientId).get();
       if (!userDoc.exists) return null;
 
       const recipientToken = userDoc.data()?.fcmToken;
       if (!recipientToken) {
-        console.log(`El usuario ${recipientId} no tiene un token FCM registrado.`);
+        console.log(`El usuario ${recipientId} no tiene un fcmToken registrado.`);
         return null;
       }
 
       const payload = {
         token: recipientToken,
-        notification: {
-          title: `Nuevo mensaje sobre: ${productTitle}`,
-          body: messageText,
-        },
         data: {
           chatId: chatId,
           productTitle: productTitle,
@@ -51,18 +52,14 @@ exports.sendChatNotification = functions.firestore
         },
         android: {
           priority: "high",
-          notification: {
-            sound: "default",
-            channelId: "chat_messages_channel",
-          },
         },
       };
 
-      const response = await admin.messaging().send(payload);
-      console.log("Notificación Push enviada con éxito:", response);
+      const response = await getMessaging().send(payload);
+      console.log("Notificación Push enviada correctamente por FCM:", response);
       return response;
     } catch (error) {
-      console.error("Error al procesar la notificación Push:", error);
+      console.error("Error crítico al enviar la notificación Push:", error);
       return null;
     }
   });

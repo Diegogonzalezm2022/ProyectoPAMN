@@ -43,7 +43,6 @@ import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.user.UserProfileScreen
-import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.GlobalChatNotificationListener
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -82,7 +81,6 @@ fun MainRootScreen() {
     LaunchedEffect(currentUser) {
         val user = currentUser
         if (user != null) {
-            GlobalChatNotificationListener.startListening(context, user.id)
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 if (task.isSuccessful && task.result != null) {
                     com.google.firebase.firestore.FirebaseFirestore.getInstance()
@@ -91,8 +89,6 @@ fun MainRootScreen() {
                         .set(mapOf("fcmToken" to task.result), com.google.firebase.firestore.SetOptions.merge())
                 }
             }
-        } else {
-            GlobalChatNotificationListener.stopListening()
         }
     }
 
