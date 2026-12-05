@@ -83,6 +83,14 @@ fun MainRootScreen() {
         val user = currentUser
         if (user != null) {
             GlobalChatNotificationListener.startListening(context, user.id)
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful && task.result != null) {
+                    com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                        .collection("users")
+                        .document(user.id)
+                        .update("fcmToken", task.result)
+                }
+            }
         } else {
             GlobalChatNotificationListener.stopListening()
         }

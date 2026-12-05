@@ -1,0 +1,21 @@
+{
+  "name": "functions",
+  "description": "Firebase Cloud Functions para Notificaciones Push de ProyectoPAMN",
+  "scripts": {
+    "lint": "echo 'Skipping lint'",
+    "serve": "firebase serve --only functions",
+    "shell": "firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  },
+  "private": true
+}
