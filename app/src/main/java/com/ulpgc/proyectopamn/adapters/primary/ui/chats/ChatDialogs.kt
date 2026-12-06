@@ -119,3 +119,54 @@ fun SendPhotoDialog(imageUri: String, onConfirm: () -> Unit, onDismiss: () -> Un
         },
     )
 }
+
+/**
+ * Aviso al vendedor cuando el comprador acepta su oferta.
+ *
+ * Pregunta y no decide solo (regla de oro 7: control del usuario): puede tener más unidades iguales.
+ * Cerrarlo sin elegir no hace nada: volverá a salir la próxima vez que entre en el chat.
+ */
+@Composable
+fun SaleDecisionDialog(
+    buyerName: String,
+    priceInCents: Long?,
+    onRemoveFromSale: () -> Unit,
+    onKeepSelling: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_sale_dialog_title)) },
+        text = {
+            Text(
+                if (priceInCents != null) {
+                    stringResource(R.string.chat_sale_dialog_message_price, buyerName, formatPrice(priceInCents))
+                } else {
+                    stringResource(R.string.chat_sale_dialog_message, buyerName)
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onRemoveFromSale) { Text(stringResource(R.string.chat_sale_dialog_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepSelling) { Text(stringResource(R.string.chat_sale_dialog_keep)) }
+        },
+    )
+}
+
+/** Finalizar la venta cierra el chat para siempre: se pregunta antes. */
+@Composable
+fun CompleteSaleDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_complete_dialog_title)) },
+        text = { Text(stringResource(R.string.chat_complete_dialog_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.chat_complete_sale)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}

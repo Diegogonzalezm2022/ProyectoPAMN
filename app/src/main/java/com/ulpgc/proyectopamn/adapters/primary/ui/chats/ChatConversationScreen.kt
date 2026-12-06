@@ -22,9 +22,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +67,7 @@ import com.ulpgc.proyectopamn.adapters.primary.ui.components.UserAvatar
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Chat
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.ChatStatus
 import com.ulpgc.proyectopamn.domain.model.Conversation
 import com.ulpgc.proyectopamn.domain.model.PriceOffer
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -101,6 +106,8 @@ fun ChatConversationScreen(
         onSendPhoto = viewModel::onSendPhoto,
         onSendOffer = viewModel::onSendOffer,
         onAnswerOffer = viewModel::onAnswerOffer,
+        onConfirmSale = viewModel::onConfirmSale,
+        onCompleteSale = viewModel::onCompleteSale,
     )
 }
 
@@ -114,6 +121,8 @@ fun ChatConversationContent(
     onSendPhoto: (String) -> Unit,
     onSendOffer: (Long) -> Unit,
     onAnswerOffer: (messageId: String, accept: Boolean) -> Unit,
+    onConfirmSale: (removeFromSale: Boolean) -> Unit,
+    onCompleteSale: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
 
@@ -122,13 +131,25 @@ fun ChatConversationContent(
     var showOfferDialog by rememberSaveable { mutableStateOf(false) }
     // La oferta que se está contestando y si se acepta.
     var answering by remember { mutableStateOf<Pair<ChatMessage, Boolean>?>(null) }
+    var showCompleteDialog by rememberSaveable { mutableStateOf(false) }
+    // "Luego": se oculta el aviso de venta hasta la próxima vez que se entre en el chat.
+    var saleDecisionPostponed by rememberSaveable(conversation?.chat?.pendingSaleOfferId) { mutableStateOf(false) }
+    val status = conversation?.chat?.status ?: ChatStatus.OPEN
+    val isSeller = conversation?.isSeller == true
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .imePadding(),
     ) {
-        ChatHeader(conversation, onBack)
+        ChatHeader(
+            conversation = conversation,
+            onBack = onBack,
+            // Solo el vendedor, y solo con una venta en curso, ve "Venta finalizada".
+            onCompleteSaleClick = if (isSeller && status == ChatStatus.SALE_IN_PROGRESS) {
+                { showCompleteDialog = true }
+            } else null,
+        )
 
         Box(
             modifier = Modifier
@@ -167,10 +188,26 @@ fun ChatConversationContent(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        if (conversation != null) {
+        if (conversation != null && status == ChatStatus.SALE_IN_PROGRESS) {
+            StatusBanner(
+                stringResource(
+                    if (isSeller) R.string.chat_status_sale_in_progress_seller
+                    else R.string.chat_status_sale_in_progress_buyer
+                )
+            )
+        }
+        if (conversation != null && !status.canSendMessages) {
+            // Chat cerrado: en vez de la caja de texto, se explica por qué (no un botón que no hace nada).
+            StatusBanner(
+                stringResource(
+                    if (status == ChatStatus.PRODUCT_SOLD) R.string.chat_status_product_sold
+                    else R.string.chat_status_sale_completed
+                )
+            )
+        } else if (conversation != null) {
             MessageInput(
                 text = state.messageText,
-                isSeller = conversation.isSeller,
+                canMakeOffers = isSeller && status.canNegotiate,
                 isBusy = state.isBusy,
                 onTextChanged = onTextChanged,
                 onSend = onSend,
@@ -210,11 +247,36 @@ fun ChatConversationContent(
             onDismiss = { answering = null },
         )
     }
+    if (conversation != null && isSeller && conversation.chat.isAwaitingSaleDecision &&
+        !saleDecisionPostponed && !state.isBusy
+    ) {
+        SaleDecisionDialog(
+            buyerName = otherUserName(conversation.otherUser),
+            priceInCents = conversation.messages
+                .find { it.id == conversation.chat.pendingSaleOfferId }?.offer?.priceInCents,
+            onRemoveFromSale = { onConfirmSale(true) },
+            onKeepSelling = { onConfirmSale(false) },
+            onDismiss = { saleDecisionPostponed = true },
+        )
+    }
+    if (showCompleteDialog) {
+        CompleteSaleDialog(
+            onConfirm = {
+                showCompleteDialog = false
+                onCompleteSale()
+            },
+            onDismiss = { showCompleteDialog = false },
+        )
+    }
 }
 
 /** Con quién hablo y sobre qué producto. */
 @Composable
-private fun ChatHeader(conversation: Conversation?, onBack: () -> Unit) {
+private fun ChatHeader(
+    conversation: Conversation?,
+    onBack: () -> Unit,
+    onCompleteSaleClick: (() -> Unit)?,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -247,6 +309,43 @@ private fun ChatHeader(conversation: Conversation?, onBack: () -> Unit) {
                 )
             }
         }
+        if (onCompleteSaleClick != null) {
+            // Arriba a la derecha, como en otras apps: las opciones que no se usan a menudo.
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more_options))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.chat_complete_sale)) },
+                        leadingIcon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onCompleteSaleClick()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Información del estado del chat, siempre con texto (no solo con color). */
+@Composable
+private fun StatusBanner(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
@@ -281,7 +380,7 @@ private fun MessageList(
                 isMine = isMine,
                 senderName = if (isMine) me else other,
                 isOpenOffer = message.id == openOfferId,
-                canAnswer = !conversation.isSeller,
+                canAnswer = !conversation.isSeller && conversation.chat.status.canNegotiate,
                 isBusy = isBusy,
                 onAnswerOffer = { accept -> onAnswerClick(message, accept) },
             )
@@ -317,7 +416,7 @@ private fun ErrorBanner(messageRes: Int, onRetry: (() -> Unit)? = null) {
 @Composable
 private fun MessageInput(
     text: String,
-    isSeller: Boolean,
+    canMakeOffers: Boolean,
     isBusy: Boolean,
     onTextChanged: (String) -> Unit,
     onSend: () -> Unit,
@@ -342,8 +441,8 @@ private fun MessageInput(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.chat_photo))
                 }
-                // Solo el vendedor hace ofertas: al comprador ni se le enseña.
-                if (isSeller) {
+                // Solo el vendedor hace ofertas, y solo mientras no hay nada acordado.
+                if (canMakeOffers) {
                     TextButton(onClick = onOfferClick, enabled = !isBusy) {
                         Icon(Icons.Outlined.LocalOffer, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -400,6 +499,8 @@ private fun ChatConversationPreview() {
             onSendPhoto = {},
             onSendOffer = {},
             onAnswerOffer = { _, _ -> },
+            onConfirmSale = {},
+            onCompleteSale = {},
         )
     }
 }
