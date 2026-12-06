@@ -2,6 +2,7 @@ package com.ulpgc.proyectopamn.adapters.secondary.network.firebase
 
 import android.net.Uri
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
@@ -9,6 +10,7 @@ import com.google.firebase.storage.FirebaseStorage
 import com.ulpgc.proyectopamn.domain.model.Chat
 import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.ChatStatus
 import com.ulpgc.proyectopamn.domain.model.MessageType
 import com.ulpgc.proyectopamn.domain.model.OfferStatus
 import com.ulpgc.proyectopamn.domain.model.PriceOffer
@@ -24,7 +26,9 @@ import kotlinx.coroutines.flow.map
  * ```
  * chats/{productId_buyerId}
  *   productId, productTitle, productImage, sellerId, buyerId,
- *   lastMessage, lastMessageType, lastMessageTimestamp
+ *   lastMessage, lastMessageType, lastMessageTimestamp, lastSenderId
+ *   status                      ("OPEN" | "SALE_IN_PROGRESS" | "PRODUCT_SOLD" | "SALE_COMPLETED")
+ *   pendingSaleOfferId          (solo si hay una oferta aceptada sin confirmar)
  *   messages/{id}
  *     senderId, text, timestamp
  *     imageUrl                  (solo en fotos; el archivo está en Storage, `chat_images/{chatId}/...`)
@@ -63,6 +67,20 @@ class FirestoreChatAdapter(
 
     override suspend fun getChatById(chatId: String): Chat? =
         chat(chatId).get().awaitTask().toChat()
+
+    override fun observeChat(chatId: String): Flow<Chat> = callbackFlow {
+        val registration = chat(chatId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            when {
+                error != null -> close(error)
+                snapshot == null -> Unit
+                // Sin conexión y sin copia en la caché: aún no se sabe nada, se espera.
+                !snapshot.exists() && snapshot.metadata.isFromCache -> Unit
+                !snapshot.exists() -> close(ChatError.NotFound)
+                else -> snapshot.toChat()?.let { trySend(it) }
+            }
+        }
+        awaitClose { registration.remove() }
+    }
 
     override fun observeBuyerChats(buyerId: String): Flow<List<Chat>> = observeChats("buyerId", buyerId)
 
@@ -114,6 +132,23 @@ class FirestoreChatAdapter(
         if (!answered) throw ChatError.OfferClosed
     }
 
+    override suspend fun setPendingSale(chatId: String, offerMessageId: String?) {
+        chat(chatId).update(FIELD_PENDING_SALE, offerMessageId ?: FieldValue.delete()).awaitTask()
+    }
+
+    override suspend fun findChatsOfProduct(productId: String): List<Chat> =
+        firestore.collection(CHATS).whereEqualTo("productId", productId).get().awaitTask()
+            // Sin conexión, una lista vacía de la caché no quiere decir "no hay chats".
+            .requireReliable()
+            .documents.mapNotNull { it.toChat() }
+
+    override suspend fun updateStatuses(changes: Map<String, ChatStatus>) {
+        if (changes.isEmpty()) return
+        val batch = firestore.batch()
+        changes.forEach { (chatId, status) -> batch.update(chat(chatId), FIELD_STATUS, status.name) }
+        batch.commit().awaitTask()
+    }
+
     private suspend fun uploadImage(chatId: String, messageId: String, localUri: String): String {
         val ref = storage.reference.child("chat_images/$chatId/$messageId.jpg")
         ref.putFile(Uri.parse(localUri)).awaitTask()
@@ -148,6 +183,7 @@ class FirestoreChatAdapter(
         "lastMessageType" to lastMessageType.name,
         "lastMessageTimestamp" to lastMessageTimestamp,
         "lastSenderId" to lastSenderId,
+        FIELD_STATUS to status.name,
     )
 
     private fun DocumentSnapshot.toChat(): Chat? {
@@ -163,6 +199,9 @@ class FirestoreChatAdapter(
             lastMessageType = MessageType.entries.find { it.name == getString("lastMessageType") } ?: MessageType.TEXT,
             lastMessageTimestamp = getLong("lastMessageTimestamp") ?: 0L,
             lastSenderId = getString("lastSenderId") ?: "",
+            // Los chats de antes no tienen estado: estaban abiertos.
+            status = ChatStatus.entries.find { it.name == getString(FIELD_STATUS) } ?: ChatStatus.OPEN,
+            pendingSaleOfferId = getString(FIELD_PENDING_SALE)?.ifBlank { null },
         )
     }
 
@@ -199,5 +238,7 @@ class FirestoreChatAdapter(
     private companion object {
         const val CHATS = "chats"
         const val MESSAGES = "messages"
+        const val FIELD_STATUS = "status"
+        const val FIELD_PENDING_SALE = "pendingSaleOfferId"
     }
 }

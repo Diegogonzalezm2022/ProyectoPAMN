@@ -100,6 +100,10 @@ class FirestoreProductAdapter(
         emptyList()
     }
 
+    override suspend fun markAsSold(productId: String) {
+        products.document(productId).update(FIELD_STATUS, ProductStatus.SOLD.name).awaitTask()
+    }
+
     override suspend fun deleteAvailableBySeller(sellerId: String): Result<Unit> = runCatching {
         val available = products
             .whereEqualTo(FIELD_SELLER_ID, sellerId)

@@ -3,11 +3,13 @@ package com.ulpgc.proyectopamn.adapters.secondary.persistence.mock
 import com.ulpgc.proyectopamn.domain.model.Chat
 import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.ChatStatus
 import com.ulpgc.proyectopamn.domain.model.OfferStatus
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 
 /** Repositorio en memoria para chats y mensajes. Los [MutableStateFlow] avisan de cada cambio. */
@@ -38,6 +40,8 @@ class InMemoryChatRepository : ChatOutputPort {
     }
 
     override suspend fun getChatById(chatId: String): Chat? = chats.value[chatId]
+
+    override fun observeChat(chatId: String): Flow<Chat> = chats.mapNotNull { it[chatId] }
 
     override fun observeBuyerChats(buyerId: String): Flow<List<Chat>> = observeChats { it.buyerId == buyerId }
 
@@ -70,6 +74,19 @@ class InMemoryChatRepository : ChatOutputPort {
                 if (it.id == messageId) it.copy(offer = offer.copy(status = status)) else it
             }
             all + (chatId to changed)
+        }
+    }
+
+    override suspend fun setPendingSale(chatId: String, offerMessageId: String?) {
+        chats.update { all -> all[chatId]?.let { all + (chatId to it.copy(pendingSaleOfferId = offerMessageId)) } ?: all }
+    }
+
+    override suspend fun findChatsOfProduct(productId: String): List<Chat> =
+        chats.value.values.filter { it.productId == productId }
+
+    override suspend fun updateStatuses(changes: Map<String, ChatStatus>) {
+        chats.update { all ->
+            all + changes.mapNotNull { (id, status) -> all[id]?.let { id to it.copy(status = status) } }
         }
     }
 }

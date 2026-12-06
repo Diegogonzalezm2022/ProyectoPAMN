@@ -27,6 +27,8 @@ import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryUserPr
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
 import com.ulpgc.proyectopamn.application.usecase.AnswerOfferUseCase
 import com.ulpgc.proyectopamn.application.usecase.ChatAccess
+import com.ulpgc.proyectopamn.application.usecase.CompleteSaleUseCase
+import com.ulpgc.proyectopamn.application.usecase.ConfirmSaleUseCase
 import com.ulpgc.proyectopamn.application.usecase.SendOfferUseCase
 import com.ulpgc.proyectopamn.application.usecase.SendPhotoUseCase
 import com.ulpgc.proyectopamn.application.usecase.CheckFavoriteUseCase
@@ -48,6 +50,8 @@ import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.ActiveChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.CompleteSaleInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.ConfirmSaleInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.ReceiveIncomingMessageInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.RegisterDeviceInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
@@ -187,7 +191,11 @@ object AppDependencyContainer {
 
     /** Caso de uso "abrir el chat de un producto". */
     fun getGetOrCreateChatInputPort(context: Context, useMock: Boolean = false): GetOrCreateChatInputPort =
-        GetOrCreateChatUseCase(getAuthOutputPort(context, useMock), getChatOutputPort(useMock))
+        GetOrCreateChatUseCase(
+            getAuthOutputPort(context, useMock),
+            getChatOutputPort(useMock),
+            getProductOutputPort(useMock),
+        )
 
     /** Caso de uso "ver mis chats". */
     fun getGetUserChatsInputPort(context: Context, useMock: Boolean = false): GetUserChatsInputPort =
@@ -263,6 +271,14 @@ object AppDependencyContainer {
     /** La conversación avisa de qué chat se ve, para no notificar ese. */
     fun getActiveChatInputPort(context: Context): ActiveChatInputPort = getNotifyIncomingMessage(context)
 
+    /** Caso de uso "el vendedor confirma la venta" (y si quita el producto de la venta). */
+    fun getConfirmSaleInputPort(context: Context, useMock: Boolean = false): ConfirmSaleInputPort =
+        ConfirmSaleUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock), getProductOutputPort(useMock))
+
+    /** Caso de uso "venta finalizada": cierra el chat. */
+    fun getCompleteSaleInputPort(context: Context, useMock: Boolean = false): CompleteSaleInputPort =
+        CompleteSaleUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
+
     /** Fábrica para ChatsViewModel. */
     fun getChatsViewModelFactory(context: Context) = viewModelFactory {
         initializer {
@@ -281,6 +297,8 @@ object AppDependencyContainer {
                 sendOffer = getSendOfferInputPort(context),
                 answerOffer = getAnswerOfferInputPort(context),
                 activeChat = getActiveChatInputPort(context),
+                confirmSale = getConfirmSaleInputPort(context),
+                completeSale = getCompleteSaleInputPort(context),
             )
         }
     }
