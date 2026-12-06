@@ -24,6 +24,8 @@ interface ProductOutputPort {
 
     /** Productos **en venta** de todos los vendedores, de más nuevo a más viejo (como mucho [limit]). */
     suspend fun findAvailable(limit: Int): List<Product>
+    /** Lo marca como vendido: deja de salir en las búsquedas, pero no se borra. */
+    suspend fun markAsSold(productId: String)
 
     /**
      * Borra los productos **en venta** de un vendedor. Los vendidos se conservan.

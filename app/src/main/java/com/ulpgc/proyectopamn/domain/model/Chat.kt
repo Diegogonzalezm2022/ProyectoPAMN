@@ -13,6 +13,8 @@ package com.ulpgc.proyectopamn.domain.model
  * @param lastMessageType Tipo del último mensaje: la pantalla decide qué texto enseñar.
  * @param lastMessageTimestamp Marca de tiempo (millis) del último mensaje. 0 si aún no hay ninguno.
  * @param lastSenderId ID del emisor del último mensaje.
+ * @param status En qué punto está la conversación (abierta, venta en curso, cerrada...).
+ * @param pendingSaleOfferId Oferta que el comprador aceptó y que el vendedor aún no ha confirmado.
  */
 data class Chat(
     val id: String = "",
@@ -25,8 +27,13 @@ data class Chat(
     val lastMessageType: MessageType = MessageType.TEXT,
     val lastMessageTimestamp: Long = 0L,
     val lastSenderId: String = "",
+    val status: ChatStatus = ChatStatus.OPEN,
+    val pendingSaleOfferId: String? = null,
 ) {
     val hasMessages: Boolean get() = lastMessageTimestamp > 0L
+
+    /** Se aceptó una oferta y el vendedor tiene que decidir si quita el producto de la venta. */
+    val isAwaitingSaleDecision: Boolean get() = pendingSaleOfferId != null && status == ChatStatus.OPEN
 
     fun isParticipant(userId: String): Boolean = userId == buyerId || userId == sellerId
 

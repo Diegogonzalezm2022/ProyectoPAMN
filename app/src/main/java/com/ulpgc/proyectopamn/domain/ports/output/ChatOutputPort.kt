@@ -2,6 +2,7 @@ package com.ulpgc.proyectopamn.domain.ports.output
 
 import com.ulpgc.proyectopamn.domain.model.Chat
 import com.ulpgc.proyectopamn.domain.model.ChatMessage
+import com.ulpgc.proyectopamn.domain.model.ChatStatus
 import com.ulpgc.proyectopamn.domain.model.OfferStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -22,6 +23,8 @@ interface ChatOutputPort {
     ): Chat
 
     suspend fun getChatById(chatId: String): Chat?
+    /** El chat en tiempo real: emite otra vez cada vez que cambia (estado, venta pendiente...). */
+    fun observeChat(chatId: String): Flow<Chat>
 
     /** Del más reciente al más antiguo. */
     fun observeBuyerChats(buyerId: String): Flow<List<Chat>>
@@ -35,4 +38,10 @@ interface ChatOutputPort {
 
     /** Cambia el estado de una oferta **pendiente**. Si ya estaba contestada, lanza `ChatError.OfferClosed`. */
     suspend fun answerOffer(chatId: String, messageId: String, status: OfferStatus)
+    /** Apunta (o borra, con `null`) la oferta aceptada que el vendedor tiene que confirmar. */
+    suspend fun setPendingSale(chatId: String, offerMessageId: String?)
+    /** Todos los chats de un producto (de todos los compradores). */
+    suspend fun findChatsOfProduct(productId: String): List<Chat>
+    /** Cambia el estado de varios chats a la vez: o cambian todos o ninguno. */
+    suspend fun updateStatuses(changes: Map<String, ChatStatus>)
 }
