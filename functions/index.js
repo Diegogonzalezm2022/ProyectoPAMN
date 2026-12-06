@@ -14,9 +14,9 @@ const {getMessaging} = require("firebase-admin/messaging");
 
 initializeApp();
 
+// Misma región que la base de datos de Firestore (la comprobó mi compañero al desplegar).
 // Límite de instancias: en un proyecto de clase evita sustos en la factura.
-// Si Firestore no está en us-central1, añadir aquí la misma región, p. ej. region: "europe-west1".
-setGlobalOptions({maxInstances: 5});
+setGlobalOptions({region: "europe-west1", maxInstances: 5});
 
 /** Tokens que FCM da por muertos (app desinstalada, token caducado...): se borran. */
 const DEAD_TOKEN_ERRORS = new Set([
