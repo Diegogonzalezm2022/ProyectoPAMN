@@ -18,6 +18,8 @@ class SendOfferUseCase(
         val (userId, chat) = chatAccess.require(chatId)
         // Regla de negocio: las ofertas las lanza el vendedor.
         if (userId != chat.sellerId) throw ChatError.NotSeller
+        // Con una venta ya acordada (o el chat cerrado) no se negocia más.
+        if (!chat.status.canNegotiate) throw ChatError.ChatClosed
         chatOutputPort.sendMessage(
             ChatMessage(chatId = chatId, senderId = userId, offer = PriceOffer(priceInCents))
         )

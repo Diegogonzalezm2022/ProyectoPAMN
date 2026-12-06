@@ -14,7 +14,8 @@ class SendMessageUseCase(
     override suspend fun execute(chatId: String, text: String): Result<Unit> = runCatching {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) throw ChatError.EmptyMessage
-        val (userId, _) = chatAccess.require(chatId)
+        val (userId, chat) = chatAccess.require(chatId)
+        if (!chat.status.canSendMessages) throw ChatError.ChatClosed
         chatOutputPort.sendMessage(ChatMessage(chatId = chatId, senderId = userId, text = cleanText))
     }
 }

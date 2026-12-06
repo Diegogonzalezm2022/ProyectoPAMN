@@ -32,6 +32,10 @@ class InMemoryProductRepository : ProductOutputPort {
             .sortedByDescending { it.createdAt }
             .take(limit)
 
+    override suspend fun markAsSold(productId: String) {
+        products[productId]?.let { products[productId] = it.copy(status = ProductStatus.SOLD) }
+    }
+
     override suspend fun deleteAvailableBySeller(sellerId: String): Result<Unit> {
         products.values.removeIf { it.sellerId == sellerId && it.status == ProductStatus.AVAILABLE }
         return Result.success(Unit)

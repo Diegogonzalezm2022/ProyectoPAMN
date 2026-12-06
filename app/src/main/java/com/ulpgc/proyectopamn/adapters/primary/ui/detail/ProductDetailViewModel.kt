@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.ports.input.CheckFavoriteInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetOrCreateChatInputPort
@@ -58,7 +59,11 @@ class ProductDetailViewModel(
         viewModelScope.launch {
             uiState = openChat.execute(product).fold(
                 onSuccess = { uiState.copy(isOpeningChat = false, openedChatId = it.id) },
-                onFailure = { uiState.copy(isOpeningChat = false, errorRes = R.string.detail_chat_error) },
+                onFailure = { error ->
+                    val messageRes = if (error == ChatError.ProductSold) R.string.detail_chat_error_sold
+                    else R.string.detail_chat_error
+                    uiState.copy(isOpeningChat = false, errorRes = messageRes)
+                },
             )
         }
     }

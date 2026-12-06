@@ -16,4 +16,10 @@ sealed class ChatError : Exception() {
     data object NotBuyer : ChatError()
     /** La oferta ya se contestó o la sustituyó otra más nueva. */
     data object OfferClosed : ChatError()
+    /** La conversación está cerrada (producto vendido o venta finalizada). */
+    data object ChatClosed : ChatError()
+    /** El producto ya se ha vendido: no se pueden abrir chats nuevos. */
+    data object ProductSold : ChatError()
+    /** No hay ninguna venta que confirmar o finalizar en este chat. */
+    data object InvalidSaleState : ChatError()
 }

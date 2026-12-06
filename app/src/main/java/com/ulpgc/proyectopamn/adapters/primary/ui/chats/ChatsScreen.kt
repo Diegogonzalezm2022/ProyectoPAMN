@@ -41,6 +41,7 @@ import com.ulpgc.proyectopamn.adapters.primary.ui.components.LoadingScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.UserAvatar
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Chat
+import com.ulpgc.proyectopamn.domain.model.ChatStatus
 import com.ulpgc.proyectopamn.domain.model.ChatPreview
 import com.ulpgc.proyectopamn.domain.model.MessageType
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -162,6 +163,14 @@ private fun ChatItemCard(preview: ChatPreview, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Se ve de un vistazo qué chats tienen una venta en marcha o están cerrados.
+                chatStatusLabel(chat)?.let {
+                    Text(
+                        text = stringResource(it),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -171,6 +180,14 @@ private fun ChatItemCard(preview: ChatPreview, onClick: () -> Unit) {
             )
         }
     }
+}
+
+private fun chatStatusLabel(chat: Chat): Int? = when {
+    chat.isAwaitingSaleDecision -> R.string.chats_status_offer_accepted
+    chat.status == ChatStatus.SALE_IN_PROGRESS -> R.string.chats_status_sale_in_progress
+    chat.status == ChatStatus.PRODUCT_SOLD -> R.string.chats_status_product_sold
+    chat.status == ChatStatus.SALE_COMPLETED -> R.string.chats_status_sale_completed
+    else -> null
 }
 
 /** Nombre de la otra persona, o "Usuario" si no se ha podido cargar o borró su cuenta. */

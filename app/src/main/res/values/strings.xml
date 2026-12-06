@@ -77,6 +77,7 @@
     <string name="detail_no_description">El vendedor no ha añadido descripción.</string>
     <string name="detail_chat">Chatear con el vendedor</string>
     <string name="detail_chat_opening">Abriendo el chat…</string>
+    <string name="detail_chat_error_sold">Este producto ya se ha vendido. Si hablaste con el vendedor, tienes la conversación en Chats.</string>
     <string name="detail_chat_error">No se ha podido abrir el chat. Comprueba tu conexión y vuelve a intentarlo.</string>
 
     <!-- Favoritos -->
@@ -186,6 +187,25 @@
     <string name="chat_error_send">No se ha podido completar. Comprueba tu conexión y vuelve a intentarlo.</string>
     <string name="chat_error_not_participant">No participas en esta conversación.</string>
     <string name="chat_error_offer_closed">Esta oferta ya no está disponible.</string>
+    <string name="chat_error_closed">Esta conversación está cerrada: ya no se pueden enviar mensajes.</string>
+    <string name="chat_error_sale_state">Esta venta ya se ha confirmado o finalizado.</string>
+    <string name="chat_more_options">Más opciones</string>
+    <string name="chat_sale_dialog_title">¡Oferta aceptada!</string>
+    <string name="chat_sale_dialog_message_price">%1$s ha aceptado tu oferta de %2$s. ¿Quieres quitar el producto de la venta?\n\nSi lo quitas, dejará de salir en las búsquedas y se cerrarán los demás chats de este producto. Si tienes más unidades iguales, puedes seguir vendiéndolo.</string>
+    <string name="chat_sale_dialog_message">%1$s ha aceptado tu oferta. ¿Quieres quitar el producto de la venta?\n\nSi lo quitas, dejará de salir en las búsquedas y se cerrarán los demás chats de este producto. Si tienes más unidades iguales, puedes seguir vendiéndolo.</string>
+    <string name="chat_sale_dialog_remove">Quitar de la venta</string>
+    <string name="chat_sale_dialog_keep">Seguir vendiéndolo</string>
+    <string name="chat_complete_sale">Venta finalizada</string>
+    <string name="chat_complete_dialog_title">¿Marcar la venta como finalizada?</string>
+    <string name="chat_complete_dialog_message">Hazlo cuando ya hayáis hecho la entrega y el pago. La conversación se cerrará y no se podrán enviar más mensajes.</string>
+    <string name="chat_status_sale_in_progress_seller">Venta acordada. Usad el chat para quedar para la entrega y el pago. Cuando termine, márcala como finalizada en el menú de arriba a la derecha.</string>
+    <string name="chat_status_sale_in_progress_buyer">Venta acordada. Usad el chat para quedar para la entrega y el pago.</string>
+    <string name="chat_status_product_sold">Este producto se ha vendido. La conversación está cerrada.</string>
+    <string name="chat_status_sale_completed">Venta finalizada. La conversación está cerrada.</string>
+    <string name="chats_status_offer_accepted">Oferta aceptada: confirma la venta</string>
+    <string name="chats_status_sale_in_progress">Venta en curso</string>
+    <string name="chats_status_product_sold">Vendido · cerrado</string>
+    <string name="chats_status_sale_completed">Venta finalizada · cerrado</string>
 
     <!-- Notificaciones de mensajes -->
     <string name="notification_channel_name">Mensajes del chat</string>

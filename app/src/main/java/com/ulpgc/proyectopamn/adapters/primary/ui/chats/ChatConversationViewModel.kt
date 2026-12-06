@@ -9,6 +9,8 @@ import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.domain.model.ChatError
 import com.ulpgc.proyectopamn.domain.ports.input.ActiveChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.CompleteSaleInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.ConfirmSaleInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SendMessageInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SendOfferInputPort
@@ -27,6 +29,8 @@ class ChatConversationViewModel(
     private val sendOffer: SendOfferInputPort,
     private val answerOffer: AnswerOfferInputPort,
     private val activeChat: ActiveChatInputPort,
+    private val confirmSale: ConfirmSaleInputPort,
+    private val completeSale: CompleteSaleInputPort,
 ) : ViewModel() {
 
     var uiState by mutableStateOf(ChatConversationUiState())
@@ -86,6 +90,12 @@ class ChatConversationViewModel(
     fun onAnswerOffer(messageId: String, accept: Boolean) =
         runAction { answerOffer.execute(chatId, messageId, accept) }
 
+    /** Respuesta del vendedor al aviso de "oferta aceptada". */
+    fun onConfirmSale(removeFromSale: Boolean) = runAction { confirmSale.execute(chatId, removeFromSale) }
+
+    /** El vendedor da la venta por terminada: el chat se cierra. */
+    fun onCompleteSale() = runAction { completeSale.execute(chatId) }
+
     /** Una acción cada vez: los botones se bloquean mientras dura, para no repetirla sin querer. */
     private fun runAction(action: suspend () -> Result<Unit>) {
         if (uiState.isBusy) return
@@ -108,6 +118,8 @@ class ChatConversationViewModel(
         ChatError.NotLoggedIn -> R.string.my_products_error_not_logged_in
         ChatError.NotParticipant -> R.string.chat_error_not_participant
         ChatError.OfferClosed -> R.string.chat_error_offer_closed
+        ChatError.ChatClosed -> R.string.chat_error_closed
+        ChatError.InvalidSaleState -> R.string.chat_error_sale_state
         else -> R.string.chat_error_send
     }
 
