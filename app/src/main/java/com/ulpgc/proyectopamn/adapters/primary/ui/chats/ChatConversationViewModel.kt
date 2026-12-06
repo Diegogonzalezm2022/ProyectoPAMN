@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.domain.model.ChatError
+import com.ulpgc.proyectopamn.domain.ports.input.ActiveChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SendMessageInputPort
@@ -25,15 +26,21 @@ class ChatConversationViewModel(
     private val sendPhoto: SendPhotoInputPort,
     private val sendOffer: SendOfferInputPort,
     private val answerOffer: AnswerOfferInputPort,
+    private val activeChat: ActiveChatInputPort,
 ) : ViewModel() {
 
     var uiState by mutableStateOf(ChatConversationUiState())
         private set
 
-    /** Escucha los mensajes hasta que se cancela (la pantalla lo hace al cerrarse). */
+    /** El chat está en pantalla: sus mensajes nuevos no necesitan notificación. */
+    fun onScreenVisible() = activeChat.onChatVisible(chatId)
+
+    /** El chat ya no se ve (otra pantalla o app en segundo plano): vuelven los avisos. */
+    fun onScreenHidden() = activeChat.onChatHidden(chatId)
+
+    /** Escucha los mensajes en tiempo real. */
     suspend fun observeMessages() = coroutineScope {
         uiState = uiState.copy(isLoading = uiState.conversation == null, loadErrorRes = null)
-        // Sin conexión Firestore espera en silencio: pasado un rato, se avisa.
         val timeout = launch {
             delay(LOADING_TIMEOUT_MS)
             if (uiState.isLoading) showLoadError()
@@ -58,7 +65,6 @@ class ChatConversationViewModel(
     fun onSendMessage() {
         val text = uiState.messageText.trim()
         if (text.isEmpty()) return
-        // El campo se vacía al momento para poder seguir escribiendo.
         uiState = uiState.copy(messageText = "", actionErrorRes = null)
         viewModelScope.launch {
             sendMessage.execute(chatId, text).onFailure { error ->

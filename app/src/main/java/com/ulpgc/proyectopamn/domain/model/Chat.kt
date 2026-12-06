@@ -12,6 +12,7 @@ package com.ulpgc.proyectopamn.domain.model
  * @param lastMessage Texto del último mensaje (vacío si fue una foto o una oferta).
  * @param lastMessageType Tipo del último mensaje: la pantalla decide qué texto enseñar.
  * @param lastMessageTimestamp Marca de tiempo (millis) del último mensaje. 0 si aún no hay ninguno.
+ * @param lastSenderId ID del emisor del último mensaje.
  */
 data class Chat(
     val id: String = "",
@@ -23,6 +24,7 @@ data class Chat(
     val lastMessage: String = "",
     val lastMessageType: MessageType = MessageType.TEXT,
     val lastMessageTimestamp: Long = 0L,
+    val lastSenderId: String = "",
 ) {
     val hasMessages: Boolean get() = lastMessageTimestamp > 0L
 

@@ -11,7 +11,9 @@ import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeViewModel
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsViewModel
+import com.ulpgc.proyectopamn.adapters.secondary.device.AndroidMessageNotificationAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebaseAuthAdapter
+import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirebasePushTokenAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreChatAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreFavoriteAdapter
 import com.ulpgc.proyectopamn.adapters.secondary.network.firebase.FirestoreProductAdapter
@@ -20,6 +22,7 @@ import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryAuthGa
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryChatRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryFavoriteRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryProductRepository
+import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryPushTokenRepository
 import com.ulpgc.proyectopamn.adapters.secondary.persistence.mock.InMemoryUserProfileRepository
 import com.ulpgc.proyectopamn.application.usecase.AuthUseCase
 import com.ulpgc.proyectopamn.application.usecase.AnswerOfferUseCase
@@ -34,13 +37,19 @@ import com.ulpgc.proyectopamn.application.usecase.GetHomeProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetMyProductsUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetOrCreateChatUseCase
 import com.ulpgc.proyectopamn.application.usecase.GetUserChatsUseCase
+import com.ulpgc.proyectopamn.application.usecase.IncomingMessagePublisher
+import com.ulpgc.proyectopamn.application.usecase.NotifyIncomingMessageUseCase
+import com.ulpgc.proyectopamn.application.usecase.RegisterDeviceUseCase
 import com.ulpgc.proyectopamn.application.usecase.LoginUseCase
 import com.ulpgc.proyectopamn.application.usecase.RegisterUseCase
 import com.ulpgc.proyectopamn.application.usecase.SendMessageUseCase
 import com.ulpgc.proyectopamn.application.usecase.SetFavoriteUseCase
 import com.ulpgc.proyectopamn.application.usecase.UpdateProductUseCase
 import com.ulpgc.proyectopamn.domain.model.Product
+import com.ulpgc.proyectopamn.domain.ports.input.ActiveChatInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.ReceiveIncomingMessageInputPort
+import com.ulpgc.proyectopamn.domain.ports.input.RegisterDeviceInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.AnswerOfferInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SendOfferInputPort
 import com.ulpgc.proyectopamn.domain.ports.input.SendPhotoInputPort
@@ -59,6 +68,7 @@ import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.FavoriteOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
+import com.ulpgc.proyectopamn.domain.ports.output.PushTokenOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.UserProfileOutputPort
 
 /**
@@ -79,7 +89,11 @@ object AppDependencyContainer {
         val currentInstance = authInputPortInstance
         if (currentInstance != null) return currentInstance
 
-        val newUseCase = AuthUseCase(getAuthOutputPort(context, useMock), getProductOutputPort(useMock))
+        val newUseCase = AuthUseCase(
+            getAuthOutputPort(context, useMock),
+            getProductOutputPort(useMock),
+            getPushTokenOutputPort(useMock),
+        )
         authInputPortInstance = newUseCase
         return newUseCase
     }
@@ -207,6 +221,48 @@ object AppDependencyContainer {
     fun getAnswerOfferInputPort(context: Context, useMock: Boolean = false): AnswerOfferInputPort =
         AnswerOfferUseCase(getChatAccess(context, useMock), getChatOutputPort(useMock))
 
+    // --- Avisos de mensajes nuevos (push + patrón Observer) ---
+
+    private var pushTokenOutputPortInstance: PushTokenOutputPort? = null
+
+    /** Dónde se guardan los tokens push de cada usuario. */
+    private fun getPushTokenOutputPort(useMock: Boolean): PushTokenOutputPort =
+        pushTokenOutputPortInstance ?: if (useMock) {
+            InMemoryPushTokenRepository()
+        } else {
+            FirebasePushTokenAdapter()
+        }.also {
+            pushTokenOutputPortInstance = it
+        }
+
+    /** Caso de uso "apuntar este móvil para recibir avisos". */
+    fun getRegisterDeviceInputPort(context: Context, useMock: Boolean = false): RegisterDeviceInputPort =
+        RegisterDeviceUseCase(getAuthOutputPort(context, useMock), getPushTokenOutputPort(useMock))
+
+    private var notifyIncomingMessageInstance: NotifyIncomingMessageUseCase? = null
+    private var incomingMessagePublisherInstance: IncomingMessagePublisher? = null
+
+    /**
+     * Observador que enseña la notificación. Único: guarda qué chat está en pantalla.
+     * `@Synchronized` porque el push llega en otro hilo y no debe crearse dos veces.
+     */
+    @Synchronized
+    private fun getNotifyIncomingMessage(context: Context): NotifyIncomingMessageUseCase =
+        notifyIncomingMessageInstance
+            ?: NotifyIncomingMessageUseCase(AndroidMessageNotificationAdapter(context))
+                .also { notifyIncomingMessageInstance = it }
+
+    /** Sujeto del patrón Observer. Aquí se apuntan los observadores, en un solo sitio. */
+    @Synchronized
+    fun getReceiveIncomingMessageInputPort(context: Context): ReceiveIncomingMessageInputPort =
+        incomingMessagePublisherInstance
+            ?: IncomingMessagePublisher().apply {
+                subscribe(getNotifyIncomingMessage(context))
+            }.also { incomingMessagePublisherInstance = it }
+
+    /** La conversación avisa de qué chat se ve, para no notificar ese. */
+    fun getActiveChatInputPort(context: Context): ActiveChatInputPort = getNotifyIncomingMessage(context)
+
     /** Fábrica para ChatsViewModel. */
     fun getChatsViewModelFactory(context: Context) = viewModelFactory {
         initializer {
@@ -224,6 +280,7 @@ object AppDependencyContainer {
                 sendPhoto = getSendPhotoInputPort(context),
                 sendOffer = getSendOfferInputPort(context),
                 answerOffer = getAnswerOfferInputPort(context),
+                activeChat = getActiveChatInputPort(context),
             )
         }
     }

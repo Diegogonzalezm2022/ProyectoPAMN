@@ -1,0 +1,17 @@
+{
+  "name": "proyectopamn-functions",
+  "description": "Cloud Functions de ProyectoPAMN: avisos push de mensajes del chat",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}

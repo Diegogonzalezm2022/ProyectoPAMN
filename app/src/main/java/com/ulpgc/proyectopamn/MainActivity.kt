@@ -1,5 +1,6 @@
 package com.ulpgc.proyectopamn
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,12 +38,14 @@ import androidx.compose.ui.semantics.semantics
 import com.ulpgc.proyectopamn.adapters.primary.ui.auth.AuthScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatConversationScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.chats.ChatsScreen
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.NotificationPermissionRequest
 import com.ulpgc.proyectopamn.adapters.primary.ui.detail.ProductDetailScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.editor.ProductEditorScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.favorites.FavoritesScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.home.HomeScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.myproducts.MyProductsScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.user.UserProfileScreen
+import com.ulpgc.proyectopamn.adapters.secondary.device.AndroidMessageNotificationAdapter
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -50,25 +53,47 @@ import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** Chat que hay que abrir porque se ha pulsado su notificación. */
+    private var chatToOpen by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Solo la primera vez: al girar el móvil no hay que volver a abrir el chat.
+        if (savedInstanceState == null) chatToOpen = intent.chatIdExtra()
         setContent {
             ProyectoPAMNTheme {
-                MainRootScreen()
+                MainRootScreen(
+                    chatToOpen = chatToOpen,
+                    onChatToOpenHandled = { chatToOpen = null },
+                )
             }
         }
     }
+
+    /** La app ya estaba abierta (`singleTop`) y se pulsa una notificación. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.chatIdExtra()?.let { chatToOpen = it }
+    }
 }
+
+private fun Intent.chatIdExtra(): String? =
+    getStringExtra(AndroidMessageNotificationAdapter.EXTRA_CHAT_ID)
 
 /**
  * Raíz de la app: si el usuario no tiene sesión iniciada, muestra [AuthScreen].
  * Si ya inició sesión, muestra [ProyectoPAMNApp].
  */
 @Composable
-fun MainRootScreen() {
+fun MainRootScreen(
+    chatToOpen: String? = null,
+    onChatToOpenHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val authInputPort = remember { AppDependencyContainer.getAuthInputPort(context) }
+    val registerDevice = remember { AppDependencyContainer.getRegisterDeviceInputPort(context) }
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
@@ -76,6 +101,11 @@ fun MainRootScreen() {
         val user = authInputPort.getCurrentUser()
         currentUser = user
         isLoading = false
+    }
+
+    // Al entrar (o al abrir la app con sesión), este móvil se apunta para recibir los avisos.
+    LaunchedEffect(currentUser?.id) {
+        if (currentUser != null) registerDevice.registerDevice()
     }
 
     if (isLoading) {
@@ -96,6 +126,8 @@ fun MainRootScreen() {
     } else {
         ProyectoPAMNApp(
             currentUser = currentUser!!,
+            chatToOpen = chatToOpen,
+            onChatToOpenHandled = onChatToOpenHandled,
             onLogout = { currentUser = null },
             onAccountDeleted = { currentUser = null },
             onProfileUpdated = { updatedUser -> currentUser = updatedUser }
@@ -106,6 +138,8 @@ fun MainRootScreen() {
 @Composable
 fun ProyectoPAMNApp(
     currentUser: UserProfile,
+    chatToOpen: String?,
+    onChatToOpenHandled: () -> Unit,
     onLogout: () -> Unit,
     onAccountDeleted: () -> Unit,
     onProfileUpdated: (UserProfile) -> Unit
@@ -129,6 +163,14 @@ fun ProyectoPAMNApp(
         activeChatId = chatId
         currentDestination = AppDestinations.CHATS
     }
+    // Se ha pulsado una notificación: ir directo a ese chat.
+    LaunchedEffect(chatToOpen) {
+        val chatId = chatToOpen ?: return@LaunchedEffect
+        openChat(chatId)
+        onChatToOpenHandled()
+    }
+    NotificationPermissionRequest()
+
     // La conversación es la única pantalla sin footer.
     val isInConversation = currentDestination == AppDestinations.CHATS && activeChatId != null
 

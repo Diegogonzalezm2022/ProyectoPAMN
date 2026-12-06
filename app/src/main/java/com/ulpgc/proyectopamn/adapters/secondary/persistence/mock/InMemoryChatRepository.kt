@@ -57,6 +57,7 @@ class InMemoryChatRepository : ChatOutputPort {
             lastMessage = saved.text,
             lastMessageType = saved.type,
             lastMessageTimestamp = saved.timestamp,
+            lastSenderId = saved.senderId,
         )
         chats.update { it + (chat.id to updated) }
     }

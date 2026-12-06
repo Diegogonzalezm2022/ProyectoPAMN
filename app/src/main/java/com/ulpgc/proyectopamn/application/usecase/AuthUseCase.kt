@@ -5,6 +5,7 @@ import com.ulpgc.proyectopamn.domain.model.UserProfile
 import com.ulpgc.proyectopamn.domain.ports.input.AuthInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.AuthOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
+import com.ulpgc.proyectopamn.domain.ports.output.PushTokenOutputPort
 
 /**
  * Caso de Uso de Autenticación y Gestión de Usuarios.
@@ -14,6 +15,7 @@ import com.ulpgc.proyectopamn.domain.ports.output.ProductOutputPort
 class AuthUseCase(
     private val authOutputPort: AuthOutputPort,
     private val productOutputPort: ProductOutputPort,
+    private val pushTokenOutputPort: PushTokenOutputPort,
 ) : AuthInputPort {
 
     override suspend fun getCurrentUser(): UserProfile? {
@@ -91,7 +93,15 @@ class AuthUseCase(
     }
 
     override suspend fun logout() {
+        // Antes de salir: si no, a este móvil le seguirían llegando los avisos de esta cuenta.
+        authOutputPort.getCurrentUser()?.let { forgetThisDevice(it.id) }
         authOutputPort.logout()
+    }
+
+    /** Borra el token de este móvil de la cuenta. Si falla, no impide salir. */
+    private suspend fun forgetThisDevice(userId: String) {
+        val token = pushTokenOutputPort.getDeviceToken() ?: return
+        pushTokenOutputPort.removeToken(userId, token)
     }
 
     override suspend fun deleteAccount(password: String): AuthResult<Unit> {
@@ -112,7 +122,10 @@ class AuthUseCase(
             return AuthResult.Error("No se pudieron retirar tus productos. Inténtalo de nuevo.")
         }
 
-        // 3. Borrar perfil y cuenta.
+        // 3. Dejar de enviar avisos a este móvil.
+        forgetThisDevice(user.id)
+
+        // 4. Borrar perfil y cuenta.
         return authOutputPort.deleteAccount()
     }
 
