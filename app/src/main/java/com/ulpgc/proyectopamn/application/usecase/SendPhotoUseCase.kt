@@ -13,7 +13,8 @@ class SendPhotoUseCase(
 
     override suspend fun execute(chatId: String, imageUri: String): Result<Unit> = runCatching {
         if (imageUri.isBlank()) throw ChatError.EmptyMessage
-        val (userId, _) = chatAccess.require(chatId)
+        val (userId, chat) = chatAccess.require(chatId)
+        if (!chat.status.canSendMessages) throw ChatError.ChatClosed
         chatOutputPort.sendMessage(ChatMessage(chatId = chatId, senderId = userId, imageUrl = imageUri))
     }
 }

@@ -5,9 +5,9 @@ import com.ulpgc.proyectopamn.domain.ports.input.GetChatMessagesInputPort
 import com.ulpgc.proyectopamn.domain.ports.output.ChatOutputPort
 import com.ulpgc.proyectopamn.domain.ports.output.UserProfileOutputPort
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 /** Caso de uso para ver una conversación en tiempo real. */
 class GetChatMessagesUseCase(
@@ -22,9 +22,11 @@ class GetChatMessagesUseCase(
         val otherUser = runCatching {
             userProfileOutputPort.findById(chat.otherParticipantId(userId))
         }.getOrNull()
+        // Se escuchan el chat y sus mensajes: si cambia el estado (venta confirmada, chat cerrado...)
+        // la pantalla se entera sola, igual que con un mensaje nuevo.
         emitAll(
-            chatOutputPort.observeMessages(chatId).map { messages ->
-                Conversation(chat, userId, otherUser, messages)
+            combine(chatOutputPort.observeChat(chatId), chatOutputPort.observeMessages(chatId)) { current, messages ->
+                Conversation(current, userId, otherUser, messages)
             }
         )
     }
