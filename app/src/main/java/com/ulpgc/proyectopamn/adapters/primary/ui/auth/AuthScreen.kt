@@ -59,6 +59,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.AppLogo
 import com.ulpgc.proyectopamn.adapters.primary.ui.utils.rememberImageBitmapFromUri
 import com.ulpgc.proyectopamn.domain.model.AuthResult
 import com.ulpgc.proyectopamn.domain.model.UserProfile
@@ -123,6 +126,12 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            AppLogo(modifier = Modifier.padding(bottom = 16.dp))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
             Text(
                 text = if (isRegisterMode) "Crea una nueva cuenta" else "Accede con tu Usuario, Email o Teléfono",
                 style = MaterialTheme.typography.bodyLarge,
