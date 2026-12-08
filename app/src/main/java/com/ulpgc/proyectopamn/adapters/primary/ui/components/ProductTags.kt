@@ -5,15 +5,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Chair
+import androidx.compose.material.icons.outlined.Checkroom
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,6 +49,20 @@ fun ProductTag.labelRes(): Int = when (this) {
     ProductTag.OTHER -> R.string.tag_other
 }
 
+/** Icono de cada categoría: se reconoce de un vistazo sin leer (reduce carga de memoria). */
+fun ProductTag.icon(): ImageVector = when (this) {
+    ProductTag.ELECTRONICS -> Icons.Outlined.Smartphone
+    ProductTag.FASHION -> Icons.Outlined.Checkroom
+    ProductTag.HOME -> Icons.Outlined.Chair
+    ProductTag.SPORTS -> Icons.Outlined.SportsSoccer
+    ProductTag.BOOKS -> Icons.Outlined.MenuBook
+    ProductTag.VEHICLES -> Icons.Outlined.DirectionsCar
+    ProductTag.TOYS -> Icons.Outlined.SmartToy
+    ProductTag.MUSIC -> Icons.Outlined.Headphones
+    ProductTag.COLLECTIBLES -> Icons.Outlined.StarOutline
+    ProductTag.OTHER -> Icons.Outlined.Category
+}
+
 /**
  * Etiqueta que se puede marcar y desmarcar. Marcada lleva un ✓: se distingue sin depender del color.
  */
@@ -46,10 +73,13 @@ fun SelectableTag(tag: ProductTag, selected: Boolean, onClick: () -> Unit, enabl
         onClick = onClick,
         enabled = enabled,
         label = { Text(stringResource(tag.labelRes())) },
-        leadingIcon = if (selected) {
-            { Icon(Icons.Filled.Check, contentDescription = null) }
-        } else {
-            null
+        // Sin marcar: icono de la categoría. Marcada: ✓ (el estado no depende solo del color).
+        leadingIcon = {
+            Icon(
+                imageVector = if (selected) Icons.Filled.Check else tag.icon(),
+                contentDescription = null,
+                modifier = Modifier.size(FilterChipDefaults.IconSize),
+            )
         },
     )
 }

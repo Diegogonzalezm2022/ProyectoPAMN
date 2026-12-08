@@ -1,12 +1,20 @@
 <resources>
     <string name="app_name">ProyectoPAMN</string>
+    <string name="app_logo_description">Logo de ProyectoPAMN</string>
+    <string name="home_sell_title">¿Tienes algo que ya no usas?</string>
+    <string name="home_sell_message">Dale una segunda vida y gana un dinero extra.</string>
+    <string name="home_sell_button">Vender ahora</string>
+    <string name="home_greeting">Hola, %1$s</string>
+    <string name="home_greeting_subtitle">¿Qué buscas hoy?</string>
+    <string name="home_open_profile">Abrir mi perfil</string>
+    <string name="home_categories_title">Categorías</string>
 
     <!-- Footer -->
-    <string name="nav_home">Home</string>
-    <string name="nav_favorites">Favorites</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_favorites">Favoritos</string>
     <string name="nav_chats">Chats</string>
-    <string name="nav_my_products">My products</string>
-    <string name="nav_profile">Profile</string>
+    <string name="nav_my_products">Mis productos</string>
+    <string name="nav_profile">Perfil</string>
 
     <string name="greeting">Hello %1$s!</string>
 

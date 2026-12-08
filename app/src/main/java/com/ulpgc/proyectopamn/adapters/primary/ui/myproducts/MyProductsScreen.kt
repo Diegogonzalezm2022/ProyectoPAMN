@@ -42,6 +42,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.AppCardStyle
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.softShadow
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ProductImage
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.formatPrice
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
@@ -190,7 +192,11 @@ private fun MyProductItem(product: Product, onClick: () -> Unit) {
     // ("Bici, 50 €, En venta") y avisa de que se puede pulsar.
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(MaterialTheme.shapes.medium),
+        colors = AppCardStyle.colors(),
+        border = AppCardStyle.border(),
     ) {
         Row(
             modifier = Modifier
