@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +51,7 @@ import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ProductImage
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.TagList
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.formatPrice
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.softShadow
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductStatus
 import com.ulpgc.proyectopamn.domain.model.ProductTag
@@ -111,10 +115,17 @@ fun ProductDetailContent(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
+            // Botones redondos blancos que flotan con sombra suave (mismo estilo que las tarjetas).
             // IconButton ya mide 48×48 dp (objetivo táctil mínimo de WCAG).
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.softShadow(CircleShape, elevation = 6.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                ),
+            ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.detail_back),
@@ -128,6 +139,11 @@ fun ProductDetailContent(
                 checked = state.isFavorite,
                 onCheckedChange = { onFavoriteClick() },
                 enabled = !state.isFavoriteLoading,
+                modifier = Modifier.softShadow(CircleShape, elevation = 6.dp),
+                colors = IconButtonDefaults.iconToggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    checkedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                ),
             ) {
                 Icon(
                     imageVector = if (state.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -149,10 +165,10 @@ fun ProductDetailContent(
             )
         }
 
-        PhotoPager(product)
+        PhotoPager(product, modifier = Modifier.padding(horizontal = 16.dp))
 
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (product.status == ProductStatus.SOLD) {
@@ -173,10 +189,12 @@ fun ProductDetailContent(
                 text = formatPrice(product.priceInCents),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = product.title,
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.semantics { heading() },
             )
             if (product.tags.isNotEmpty()) TagList(product.tags)
@@ -198,13 +216,18 @@ fun ProductDetailContent(
             Text(
                 text = product.description.ifBlank { stringResource(R.string.detail_no_description) },
                 style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
             Button(
                 onClick = onChatClick,
                 enabled = !state.isOpeningChat,
-                modifier = Modifier.fillMaxWidth(),
+                // Acción principal de la pantalla: grande (56 dp) y a todo el ancho.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = MaterialTheme.shapes.large,
             ) {
                 Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
@@ -216,12 +239,17 @@ fun ProductDetailContent(
 
 /** Fotos deslizables de lado, con un contador "2 / 3" para saber cuántas hay. */
 @Composable
-private fun PhotoPager(product: Product) {
+private fun PhotoPager(product: Product, modifier: Modifier = Modifier) {
     val photos = product.images.filter { it.isNotBlank() }
+    // Foto con esquinas grandes y sombra suave: "flota" igual que las tarjetas del Home.
+    val shape = MaterialTheme.shapes.extraLarge
+    val frame = modifier
+        .softShadow(shape)
+        .clip(shape)
     if (photos.isEmpty()) {
         ProductImage(
             imageUrl = null,
-            modifier = Modifier
+            modifier = frame
                 .fillMaxWidth()
                 .aspectRatio(1f),
         )
@@ -229,7 +257,7 @@ private fun PhotoPager(product: Product) {
     }
 
     val pagerState = rememberPagerState(pageCount = { photos.size })
-    Box {
+    Box(modifier = frame) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -249,8 +277,8 @@ private fun PhotoPager(product: Product) {
         }
         if (photos.size > 1) {
             Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.inverseSurface,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.85f),
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
