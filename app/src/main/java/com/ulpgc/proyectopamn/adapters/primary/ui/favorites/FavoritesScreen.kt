@@ -41,6 +41,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.AppCardStyle
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.softShadow
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.EmptyScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ErrorScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.LoadingScreen
@@ -146,7 +148,14 @@ private fun FavoriteProductItem(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(MaterialTheme.shapes.medium),
+        colors = AppCardStyle.colors(),
+        border = AppCardStyle.border(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -346,7 +346,11 @@ fun UserProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                // Fondo y texto como pareja (error/onError): si no, en modo oscuro el texto salía azul.
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                )
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,

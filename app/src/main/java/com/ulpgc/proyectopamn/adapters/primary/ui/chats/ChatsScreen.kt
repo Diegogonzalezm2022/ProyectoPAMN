@@ -35,6 +35,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.AppCardStyle
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.softShadow
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.EmptyScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ErrorScreen
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.LoadingScreen
@@ -97,11 +99,14 @@ fun ChatsContent(
                 selected = state.selectedTab == 0,
                 onClick = { onTabSelected(0) },
                 text = { Text(stringResource(R.string.chats_tab_buying, state.buyerChats.size)) },
+                // La pestaña no elegida en gris: si las dos son azules no se ve cuál está activa.
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Tab(
                 selected = state.selectedTab == 1,
                 onClick = { onTabSelected(1) },
                 text = { Text(stringResource(R.string.chats_tab_selling, state.sellerChats.size)) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -130,7 +135,14 @@ fun ChatsContent(
 @Composable
 private fun ChatItemCard(preview: ChatPreview, onClick: () -> Unit) {
     val chat = preview.chat
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(MaterialTheme.shapes.medium),
+        colors = AppCardStyle.colors(),
+        border = AppCardStyle.border(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
