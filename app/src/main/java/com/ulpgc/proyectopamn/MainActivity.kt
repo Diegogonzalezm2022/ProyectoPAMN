@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -20,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -174,20 +178,45 @@ fun ProyectoPAMNApp(
     // La conversación es la única pantalla sin footer.
     val isInConversation = currentDestination == AppDestinations.CHATS && activeChatId != null
 
+    // Elemento activo del footer en azul de marca (icono, texto y píldora): se distingue por
+    // forma y color, no solo por color. Se calcula aquí porque la lista de items no es @Composable.
+    val navItemColors = NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
+
     NavigationSuiteScaffold(
         layoutType = if (isInConversation) NavigationSuiteType.None
         else NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo()),
+        // Footer blanco (como las tarjetas) sobre el fondo gris claro: separa el menú del contenido
+        // sin bordes ni sombras fuertes. El elemento activo lleva la "píldora" azul clara de Material 3.
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
         navigationSuiteItems = {
             AppDestinations.entries.forEach {
                 item(
                     icon = {
-                        Icon(
-                            painterResource(it.icon),
-                            contentDescription = stringResource(it.label)
+                        // Sin descripción: la etiqueta de debajo ya lo dice (TalkBack no lo repite).
+                        Icon(painterResource(it.icon), contentDescription = null)
+                    },
+                    // Una sola línea: "Mis productos" partido en dos descuadraba el footer.
+                    label = {
+                        Text(
+                            stringResource(it.label),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
                         )
                     },
-                    label = { Text(stringResource(it.label)) },
                     selected = it == currentDestination,
+                    colors = navItemColors,
                     onClick = {
                         currentDestination = it
                         editorRequest = null
@@ -214,7 +243,15 @@ fun ProyectoPAMNApp(
                         val product = detailProduct
                         if (product == null) {
                             HomeScreen(
+                                userName = currentUser.username,
+                                photoUrl = currentUser.photoUrl,
+                                onAvatarClick = { currentDestination = AppDestinations.PROFILE },
                                 onProductClick = { detailProduct = it },
+                                // Atajo del banner: abre directamente el editor de un producto nuevo.
+                                onSellClick = {
+                                    currentDestination = AppDestinations.MY_PRODUCTS
+                                    editorRequest = EditorRequest(product = null)
+                                },
                             )
                         } else {
                             ProductDetailScreen(

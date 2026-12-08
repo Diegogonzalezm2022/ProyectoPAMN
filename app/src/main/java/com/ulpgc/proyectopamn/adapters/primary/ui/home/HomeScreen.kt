@@ -1,5 +1,7 @@
 package com.ulpgc.proyectopamn.adapters.primary.ui.home
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,13 +26,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -40,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,7 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ulpgc.proyectopamn.R
 import com.ulpgc.proyectopamn.adapters.primary.ui.components.ProductCard
-import com.ulpgc.proyectopamn.adapters.primary.ui.components.SelectableTag
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.AppCardStyle
+import com.ulpgc.proyectopamn.adapters.primary.ui.components.softShadow
 import com.ulpgc.proyectopamn.config.AppDependencyContainer
 import com.ulpgc.proyectopamn.domain.model.Product
 import com.ulpgc.proyectopamn.domain.model.ProductTag
@@ -55,7 +61,13 @@ import com.ulpgc.proyectopamn.ui.theme.ProyectoPAMNTheme
 
 /** Home con su ViewModel. Recarga cada vez que se abre la pestaña. */
 @Composable
-fun HomeScreen(onProductClick: (Product) -> Unit) {
+fun HomeScreen(
+    userName: String,
+    photoUrl: String?,
+    onProductClick: (Product) -> Unit,
+    onSellClick: () -> Unit = {},
+    onAvatarClick: () -> Unit = {},
+) {
     val context = LocalContext.current
     val viewModel: HomeViewModel = viewModel(
         factory = AppDependencyContainer.getHomeViewModelFactory(context)
@@ -64,31 +76,49 @@ fun HomeScreen(onProductClick: (Product) -> Unit) {
         viewModel.loadProducts()
     }
     HomeContent(
+        userName = userName,
+        photoUrl = photoUrl,
         state = viewModel.uiState,
         onQueryChange = viewModel::onQueryChange,
         onTagClick = viewModel::onTagClick,
         onClearTags = viewModel::onClearTags,
         onRetry = viewModel::loadProducts,
         onProductClick = onProductClick,
+        onSellClick = onSellClick,
+        onAvatarClick = onAvatarClick,
     )
 }
 
 /** Solo pinta. No conoce el ViewModel: así hay previews sin Firebase. */
 @Composable
 fun HomeContent(
+    userName: String,
+    photoUrl: String?,
     state: HomeUiState,
     onQueryChange: (String) -> Unit,
     onTagClick: (ProductTag) -> Unit,
     onClearTags: () -> Unit,
     onRetry: () -> Unit,
     onProductClick: (Product) -> Unit,
+    onSellClick: () -> Unit = {},
+    onAvatarClick: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 16.dp),
     ) {
+        item { HomeGreeting(userName = userName, photoUrl = photoUrl, onAvatarClick = onAvatarClick) }
         item { SearchField(query = state.query, onQueryChange = onQueryChange) }
         item { TagFilters(state.selectedTags, onTagClick, onClearTags) }
+        // El banner solo cuando se está mirando el escaparate, no mientras se busca o se filtra.
+        if (!state.isSearching) {
+            item {
+                SellBanner(
+                    onSellClick = onSellClick,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                )
+            }
+        }
 
         when {
             state.isLoading && state.sections.isEmpty() -> item { LoadingState() }
@@ -110,9 +140,13 @@ fun HomeContent(
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
-    OutlinedTextField(
+    val shape = CircleShape
+    // Buscador en forma de "píldora" blanca que flota con sombra suave, sin borde:
+    // es la acción principal del Home y destaca sin colores fuertes.
+    TextField(
         value = query,
         onValueChange = onQueryChange,
+        // Etiqueta visible (no solo placeholder): sube arriba al escribir (WCAG, etiqueta siempre visible).
         label = { Text(stringResource(R.string.home_search_label)) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
@@ -127,23 +161,42 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         // La lupa del teclado cierra el teclado: los resultados ya se ven mientras escribes.
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        shape = shape,
+        colors = TextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            // Sin la raya de debajo: la forma de píldora ya marca el campo.
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+            focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .softShadow(shape)
+            // En oscuro no hay sombra: un borde fino mantiene el contraste 3:1 del componente.
+            .then(AppCardStyle.border()?.let { Modifier.border(it, shape) } ?: Modifier),
     )
 }
 
-/** Filtros por etiqueta, deslizables de lado. */
+/** Categorías como iconos circulares, deslizables de lado. */
 @Composable
 private fun TagFilters(selected: Set<ProductTag>, onTagClick: (ProductTag) -> Unit, onClear: () -> Unit) {
     Column {
+        Text(
+            text = stringResource(R.string.home_categories_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .semantics { heading() },
+        )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(ProductTag.entries) { tag ->
-                SelectableTag(tag = tag, selected = tag in selected, onClick = { onTagClick(tag) })
+                CategoryTile(tag = tag, selected = tag in selected, onClick = { onTagClick(tag) })
             }
         }
         // Deshacer fácil: quitar todos los filtros de un toque, sin buscarlos uno a uno.
@@ -162,8 +215,9 @@ private fun ProductStrip(section: HomeSection, onProductClick: (Product) -> Unit
         Text(
             text = stringResource(section.titleRes),
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
                 .semantics { heading() },
         )
         LazyRow(
@@ -276,6 +330,8 @@ private val previewProducts = listOf(
 private fun HomeStripsPreview() {
     ProyectoPAMNTheme {
         HomeContent(
+            userName = "luis_perez",
+            photoUrl = null,
             state = HomeUiState(
                 isLoading = false,
                 sections = listOf(
@@ -297,6 +353,8 @@ private fun HomeStripsPreview() {
 private fun HomeSearchPreview() {
     ProyectoPAMNTheme {
         HomeContent(
+            userName = "luis_perez",
+            photoUrl = null,
             state = HomeUiState(
                 query = "bici",
                 isLoading = false,
